@@ -526,7 +526,7 @@ dependencies = [
  "serde",
  "ship-shape",
  "shipfitter",
- "toml 1.2.2+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "windows-sys 0.61.2",
  "wx-utils",
  "wxdragon",
@@ -1512,9 +1512,9 @@ dependencies = [
 
 [[package]]
 name = "shipfitter"
-version = "0.2.5"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f205c1d80f14d30b8711f5c196c0691f5e44a8874b76abaa4b84de475d78c093"
+checksum = "a76cc647c5313eccb3f0f198953e9165d6d1b6b6a449afe5855f7eadad2c2378"
 dependencies = [
  "embed-manifest",
  "flate2",
@@ -1744,9 +1744,9 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "1.2.2+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5426cb1b964690d913f6c5c1a1ae0b42f428ec506bb4d452876d7a209c9bca3b"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "indexmap",
  "serde_core",
@@ -1768,9 +1768,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.6+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6769c452d71ba30696c6b37770c439a9cc9110f47f7d5cdbeda79840ef5ea31"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
 ]
