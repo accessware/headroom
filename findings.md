@@ -109,7 +109,7 @@ States `08` (on battery) and `01` (off) were observed. `02` (charging) is assume
 
 ## Arctis Nova 5
 
-Vendor `1038`, product `2232` (`2253` for the Nova 5X, untested), USB interface `03`, usage page `0xffc0`, usage `1`. As on the Nova 7X, reports are 65 bytes with a report id of `00`. Interface `05` has a second vendor collection (usage page `0xff00`), which isn't used.
+Vendor `1038`, product `2232` (`2253` for the Nova 5X), USB interface `03`, usage page `0xffc0`, usage `1`. As on the Nova 7X, reports are 65 bytes with a report id of `00`. Interface `05` has a second vendor collection (usage page `0xff00`), which isn't used.
 
 Write `00 B0 00 ...` (65 bytes) and read until a report starting `00 B0` arrives, with the same 1.5-second deadline as above. Offsets are zero-based in the 65-byte report, one more than in HeadsetControl and the Linux driver, which count from after the report id:
 
@@ -123,7 +123,26 @@ Write `00 B0 00 ...` (65 bytes) and read until a report starting `00 B0` arrives
 
 An offline headset's level isn't shown or validated. Otherwise levels above 100 are rejected, and connection or charge codes other than those listed are displayed as unavailable with their raw code. Byte 3 isn't decoded. There is no spare battery.
 
-Verified on 2026-11-27 with a `1038:2232` base station. The collection's capabilities were read live (65-byte input and output reports), and the reply was `00 b0 03 03 2f 03 00 ...`, decoded as 47% on battery. Charging and offline have parser coverage only. They come from HeadsetControl and the Linux driver, which both treat connection `02` as offline and charge state `01` as charging.
+Verified on 2026-11-27 with a `1038:2232` base station. The collection's capabilities were read live (65-byte input and output reports), and the reply was `00 b0 03 03 2f 03 00 ...`, decoded as 47% on battery. On the Nova 5, charging and offline have parser coverage only. They come from HeadsetControl and the Linux driver, which both treat connection `02` as offline and charge state `01` as charging.
+
+Verified on 2026-11-24 with a `1038:2253` Nova 5X dongle, with GG and Engine stopped. SetupAPI and `HidP_GetCaps` enumerated these collections:
+
+| USB interface | Usage page | Usage | Input bytes | Output bytes |
+| --- | --- | --- | ---: | ---: |
+| `MI_03` | `FFC0` | `0001` | 65 | 65 |
+| `MI_04` | `000C` | `0001` | 5 | 0 |
+| `MI_05` | `FF00` | `0001` | 65 | 65 |
+
+Only `MI_03` was queried. The rest of each reply was zero:
+
+| Hardware state | Reply prefix | Reading |
+| --- | --- | --- |
+| On, USB charging cable attached | `00 B0 03 02 42 01 64` | 66%, charging |
+| On, after unplugging the cable | `00 B0 03 02 44 03 64` | 68%, on battery |
+| On, later sample | `00 B0 03 02 4B 03 64` | 75%, on battery |
+| Off, dongle still connected | `00 B0 02 02 0C 03 64` | Off or out of range |
+
+HeadsetControl 4.3.0 agreed with both on-battery readings on the same machine, and reported the off headset as `BATTERY_UNAVAILABLE`. The off reply kept the last level (12%) and charge code, which confirms that an offline level is stale. An [external capture](https://github.com/CachyOS/distribution/issues/628), `B0 03 03 61 03 64 64 00` without the report id, follows the same layout.
 
 The Xbox edition of the Nova Pro Wireless (`1038:225e`) isn't a HID device on Windows. It's driven by the Xbox controller driver (`dc1-controller`) with generic USB audio, and has no HID interfaces to query.
 
