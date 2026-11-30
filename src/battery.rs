@@ -67,8 +67,8 @@ pub static NOVA_ELITE: Profile = Profile {
 	decode: decode_nova_elite,
 };
 
-/// The Nova 5 base station reports only the headset, as an exact percentage, in reports laid out
-/// like the Nova 7X's.
+/// The Nova 5 base station and Nova 5X dongle report only the headset, as an exact percentage,
+/// in reports laid out like the Nova 7X's.
 pub static NOVA_5: Profile = Profile {
 	vendor_id: 0x1038,
 	product_ids: &[0x2232, 0x2253],
@@ -437,6 +437,20 @@ mod tests {
 		let mut bytes = [0; 65];
 		bytes[..6].copy_from_slice(&[0x00, 0xb0, 0x03, 0x03, 0x2f, 0x03]);
 		assert_eq!(NOVA_5.decode(&bytes).unwrap().to_string(), "Headset: 47% — On battery");
+	}
+
+	#[test]
+	fn decodes_live_nova_5x_reports() {
+		// Replies from a Nova 5X (1038:2253). The off reply keeps the last level and charge code.
+		for (prefix, expected) in [
+			([0x00, 0xb0, 0x03, 0x02, 0x42, 0x01, 0x64], "Headset: 66% — Charging"),
+			([0x00, 0xb0, 0x03, 0x02, 0x44, 0x03, 0x64], "Headset: 68% — On battery"),
+			([0x00, 0xb0, 0x02, 0x02, 0x0c, 0x03, 0x64], "Headset: Off or out of range"),
+		] {
+			let mut bytes = [0; 65];
+			bytes[..prefix.len()].copy_from_slice(&prefix);
+			assert_eq!(NOVA_5.decode(&bytes).unwrap().to_string(), expected);
+		}
 	}
 
 	#[test]
