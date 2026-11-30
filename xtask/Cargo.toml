@@ -6,7 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-shipfitter = { version = "0.2.5", features = ["package"] }
+shipfitter = { version = "0.2.6", features = ["package"] }
 
 [lints]
 workspace = true
