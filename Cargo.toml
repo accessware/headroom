@@ -22,7 +22,7 @@ wxdragon = { version = "0.9.25", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 prismer = { version = "0.1.7", features = ["static"] }
-windows-sys = { version = "0.61.2", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
 [build-dependencies]
 shipfitter = { version = "0.2.6", default-features = false, features = ["windows-resources"] }
