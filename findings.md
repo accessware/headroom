@@ -2,7 +2,7 @@
 
 Headroom queries the base station or dongle over Windows HID. It does not need SteelSeries GG, Engine, a local HTTP API, or a custom USB driver.
 
-Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x), [the Nova Elite](#arctis-nova-elite) and [the Nova 5](#arctis-nova-5) follow them.
+Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x) and [7X Gen 2](#arctis-nova-7x-gen-2), [the Nova Elite](#arctis-nova-elite) and [the Nova 5](#arctis-nova-5) follow them.
 
 ## Find the status interface
 
@@ -79,7 +79,21 @@ Known states: `00` offline (the level isn't shown or validated), `01` and `02` c
 
 Verified on 2026-11-22 with a `1038:2206` dongle. The reply was `00 b0 03 03 03 64 64 00 00 00 2e 30 30 ...`. The headset was at 75% and not charging, as GG showed, so level `03` is 75% on this scale. Bytes 5 and 6 (`64 64`) are not decoded. The rest of the reply looks like an ASCII firmware version. Charging, offline, and other charge levels have parser coverage only.
 
-HeadsetControl lists other Nova 7 and 7X product ids (`22a4` with the same discrete scale, `22a5`, `2258`, `229e`, `22ad` and others with a direct 0–100 percentage). Headroom recognizes only `2206`, until those are verified on hardware.
+HeadsetControl lists other Nova 7 and 7X product ids (`22a4` with the same discrete scale, `22a5`, `2258`, `229e`, `22ad` and others with a direct 0–100 percentage). Headroom recognizes `2206`, and `229e` as described below, until the others are verified on hardware.
+
+### Arctis Nova 7X Gen 2
+
+Vendor `1038`, product `229e`. The query, interface and offsets are the Nova 7X's, but byte 3 is the headset battery as an exact percentage, 0–100, rather than a 0–4 step. Byte 4 has the Nova 7X's state codes. An offline headset's level isn't shown or validated. Otherwise levels above 100 are rejected.
+
+Verified on 2026-12-11 with a `1038:229e` dongle, which Windows names "Arctis Nova 7X Gen 2", with GG and Engine not running. SetupAPI and `HidP_GetCaps` enumerated these collections:
+
+| USB interface | Usage page | Usage | Input bytes | Output bytes |
+| --- | --- | --- | ---: | ---: |
+| `MI_03` | `FFC0` | `0001` | 65 | 65 |
+| `MI_04` | `000C` | `0001` | 5 | 0 |
+| `MI_05` | `FF00` | `0001` | 65 | 65 |
+
+Only `MI_03` was queried. Three queries returned `00 b0 03 35 03 4c 64 00 ...`, decoded as 53% on battery. HeadsetControl, which counts from after the report id, reads the percentage from the same byte, and treats bytes 5 and 6 (`4c 64`) as the chatmix's game and chat volumes; they aren't decoded. Byte 2 isn't decoded. Charging, offline, and other levels have parser coverage only.
 
 ## Arctis Nova Elite
 

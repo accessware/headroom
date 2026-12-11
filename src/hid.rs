@@ -247,7 +247,7 @@ mod tests {
 	use std::ptr;
 
 	use super::{candidate_profile, read_battery};
-	use crate::battery::{NOVA_5, NOVA_7X, NOVA_ELITE, NOVA_PRO_WIRELESS, Profile};
+	use crate::battery::{NOVA_5, NOVA_7X, NOVA_7X_GEN_2, NOVA_ELITE, NOVA_PRO_WIRELESS, Profile};
 
 	fn matches(path: &str, expected: Option<&Profile>) -> bool {
 		match (candidate_profile(path), expected) {
@@ -261,6 +261,9 @@ mod tests {
 		assert!(matches(r"\\?\hid#vid_1038&pid_12e0&mi_04#7&1a2b&0&0000#{4d1e55b2}", Some(&NOVA_PRO_WIRELESS)));
 		assert!(matches(r"\\?\hid#vid_1038&pid_12e5&mi_04#7&1a2b&0&0000#{4d1e55b2}", Some(&NOVA_PRO_WIRELESS)));
 		assert!(matches(r"\\?\hid#vid_1038&pid_2206&mi_03#7&1a2b&0&0000#{4d1e55b2}", Some(&NOVA_7X)));
+		assert!(matches(r"\\?\hid#vid_1038&pid_229e&mi_03#7&2a0df239&0&0000#{4d1e55b2}", Some(&NOVA_7X_GEN_2)));
+		// The Nova 7X Gen 2's other vendor collection, on interface 05 (usage page 0xff00), isn't used.
+		assert!(matches(r"\\?\hid#vid_1038&pid_229e&mi_05#7&3621a3b6&0&0000#{4d1e55b2}", None));
 		assert!(matches(r"\\?\hid#vid_1038&pid_12e0&mi_03#7&1a2b&0&0000#{4d1e55b2}", None));
 		assert!(matches(r"\\?\hid#vid_1038&pid_2206&mi_04#7&1a2b&0&0000#{4d1e55b2}", None));
 		assert!(matches(r"\\?\hid#vid_1038&pid_1234&mi_04#7&1a2b&0&0000#{4d1e55b2}", None));
