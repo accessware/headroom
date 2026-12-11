@@ -5,6 +5,7 @@ Each release's notes are the section under its version, which the release workfl
 ## Unreleased
 
 - Supports the Arctis Nova 7X (`1038:2206`), showing its headset battery level.
+- Supports the Arctis Nova 7X Gen 2 (`1038:229e`), showing its headset battery level as an exact percentage.
 - Supports the Arctis Nova Elite (`1038:2244`), showing its headset and spare battery levels as exact percentages.
 - Supports the Arctis Nova 5 (`1038:2232`) and Nova 5X (`1038:2253`), showing their headset battery level as an exact percentage.
 - The window no longer shows a Dock line for headsets that have no spare battery, or while no headset is connected.
