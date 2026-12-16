@@ -80,7 +80,20 @@ pub static NOVA_5: Profile = Profile {
 	decode: decode_nova_5,
 };
 
-pub static PROFILES: [&Profile; 4] = [&NOVA_PRO_WIRELESS, &NOVA_7X, &NOVA_ELITE, &NOVA_5];
+/// The Nova 7X Gen 2 dongle reports only the headset, in the Nova 7X's report layout, but as an exact
+/// percentage.
+pub static NOVA_7X_GEN_2: Profile = Profile {
+	vendor_id: 0x1038,
+	product_ids: &[0x229e],
+	interface: "mi_03",
+	usage_page: 0xffc0,
+	report_len: 65,
+	header: [0x00, 0xb0],
+	min_len: 5,
+	decode: decode_nova_7x_gen_2,
+};
+
+pub static PROFILES: [&Profile; 5] = [&NOVA_PRO_WIRELESS, &NOVA_7X, &NOVA_7X_GEN_2, &NOVA_ELITE, &NOVA_5];
 
 /// The Nova Pro's battery scale, for the headset and its dock.
 const NOVA_PRO_FULL_STEP: u8 = 8;
@@ -143,15 +156,19 @@ fn decode_nova_elite(report: &[u8]) -> Result<Battery> {
 	})
 }
 
-fn decode_nova_7x(report: &[u8]) -> Result<Battery> {
-	const FULL_STEP: u8 = 4;
-	let (step, state) = (report[3], report[4]);
-	let headset_state = match state {
+/// The headset state byte shared by the Nova 7X dongles.
+const fn nova_7x_state(state: u8) -> State {
+	match state {
 		0x00 => State::Offline,
 		0x01 | 0x02 => State::Charging,
 		0x03 => State::OnBattery,
 		state => State::Unknown(state),
-	};
+	}
+}
+
+fn decode_nova_7x(report: &[u8]) -> Result<Battery> {
+	const FULL_STEP: u8 = 4;
+	let (step, headset_state) = (report[3], nova_7x_state(report[4]));
 	// An offline headset's level is stale, so it isn't checked or shown.
 	if headset_state != State::Offline {
 		ensure!(step <= FULL_STEP, "Headset returned an unsupported battery level");
@@ -162,6 +179,15 @@ fn decode_nova_7x(report: &[u8]) -> Result<Battery> {
 		dock_percent: None,
 		exact: false,
 	})
+}
+
+fn decode_nova_7x_gen_2(report: &[u8]) -> Result<Battery> {
+	let (percent, headset_state) = (report[3], nova_7x_state(report[4]));
+	// An offline headset's level is stale, so it isn't checked or shown.
+	if headset_state != State::Offline {
+		ensure!(percent <= 100, "Headset returned an unsupported battery level");
+	}
+	Ok(Battery { headset_percent: percent.min(100), headset_state, dock_percent: None, exact: true })
 }
 
 fn decode_nova_5(report: &[u8]) -> Result<Battery> {
@@ -217,7 +243,7 @@ impl Display for Battery {
 
 #[cfg(test)]
 mod tests {
-	use super::{NOVA_5, NOVA_7X, NOVA_ELITE, NOVA_PRO_WIRELESS};
+	use super::{NOVA_5, NOVA_7X, NOVA_7X_GEN_2, NOVA_ELITE, NOVA_PRO_WIRELESS};
 
 	fn nova_pro(headset: u8, dock: u8, state: u8) -> [u8; 64] {
 		let mut bytes = [0; 64];
@@ -357,6 +383,57 @@ mod tests {
 		bytes[0] = 0;
 		bytes[1] = 0x20;
 		assert!(NOVA_7X.decode(&bytes).is_err());
+	}
+
+	fn nova_7x_gen_2(percent: u8, state: u8) -> [u8; 65] {
+		let mut bytes = [0; 65];
+		bytes[..2].copy_from_slice(&NOVA_7X_GEN_2.header);
+		bytes[3] = percent;
+		bytes[4] = state;
+		bytes
+	}
+
+	#[test]
+	fn decodes_the_live_nova_7x_gen_2_report() {
+		// A reply from a Nova 7X Gen 2 (1038:229e) at 53%, not charging. Bytes 5 and 6 are the chatmix.
+		let mut bytes = [0; 65];
+		bytes[..7].copy_from_slice(&[0x00, 0xb0, 0x03, 0x35, 0x03, 0x4c, 0x64]);
+		assert_eq!(NOVA_7X_GEN_2.decode(&bytes).unwrap().to_string(), "Headset: 53% — On battery");
+	}
+
+	#[test]
+	fn nova_7x_gen_2_levels_are_exact_and_validated() {
+		for percent in 0..=100 {
+			let battery = NOVA_7X_GEN_2.decode(&nova_7x_gen_2(percent, 3)).unwrap();
+			assert_eq!(battery.headset(), format!("{percent}% — On battery"));
+			assert_eq!(battery.dock(), None);
+		}
+		for percent in 101..=u8::MAX {
+			assert!(NOVA_7X_GEN_2.decode(&nova_7x_gen_2(percent, 3)).is_err());
+		}
+	}
+
+	#[test]
+	fn nova_7x_gen_2_states() {
+		assert_eq!(NOVA_7X_GEN_2.decode(&nova_7x_gen_2(0xff, 0)).unwrap().headset(), "Off or out of range");
+		assert_eq!(NOVA_7X_GEN_2.decode(&nova_7x_gen_2(60, 1)).unwrap().headset(), "60% — Charging");
+		assert_eq!(NOVA_7X_GEN_2.decode(&nova_7x_gen_2(60, 2)).unwrap().headset(), "60% — Charging");
+		assert!(
+			NOVA_7X_GEN_2.decode(&nova_7x_gen_2(60, 9)).unwrap().headset().contains("unknown connection state (0x09)")
+		);
+	}
+
+	#[test]
+	fn rejects_truncated_and_unrelated_nova_7x_gen_2_reports() {
+		for length in 0..5 {
+			assert!(NOVA_7X_GEN_2.decode(&nova_7x_gen_2(50, 3)[..length]).is_err());
+		}
+		let mut bytes = nova_7x_gen_2(50, 3);
+		bytes[0] = 1;
+		assert!(NOVA_7X_GEN_2.decode(&bytes).is_err());
+		bytes[0] = 0;
+		bytes[1] = 0x20;
+		assert!(NOVA_7X_GEN_2.decode(&bytes).is_err());
 	}
 
 	fn nova_elite(headset: u8, dock: u8, state: u8) -> [u8; 64] {
