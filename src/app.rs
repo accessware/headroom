@@ -25,6 +25,12 @@ use crate::{APP_NAME, config::Config, speech, update};
 
 const UI_TICK_MS: i32 = 200;
 
+/// The items of the menu that the Menu button opens.
+mod ids {
+	wx_utils::seq_ids!(100 => CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, EXIT);
+	pub const ALL: [i32; 4] = [CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, EXIT];
+}
+
 /// The newest status text, written by the poller and read by the window and the hotkey.
 pub type Latest = Arc<Mutex<String>>;
 
@@ -43,6 +49,9 @@ struct App {
 	frame: Frame,
 	field: TextCtrl,
 	hint: StaticText,
+	menu_button: Button,
+	/// The item just picked from the menu, until the menu has closed and it can be acted on.
+	picked: Cell<Option<i32>>,
 	visibility: Rc<Visibility>,
 	/// Kept for as long as the icon is up.
 	tray: OnceCell<Tray>,
@@ -60,23 +69,21 @@ struct Controls {
 	panel: Panel,
 	field: TextCtrl,
 	hint: StaticText,
-	automatic: CheckBox,
-	change: Button,
-	updates: Button,
-	exit: Button,
+	menu_button: Button,
 }
 
 pub fn run(channels: Channels) {
 	let Channels { latest, raise, stop_poller } = channels;
 	let (config, unreadable) = Config::load();
-	let Controls { frame, panel, field, hint, automatic, change, updates, exit } =
+	let Controls { frame, panel, field, hint, menu_button } =
 		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
-	automatic.set_value(config.check_for_updates());
 
 	let app = Rc::new(App {
 		frame,
 		field,
 		hint,
+		menu_button,
+		picked: Cell::new(None),
 		visibility: Rc::new(Visibility::new(frame)),
 		tray: OnceCell::new(),
 		exiting: Cell::new(false),
@@ -96,21 +103,19 @@ pub fn run(channels: Channels) {
 	let _ = app.tray.set(tray);
 	let missed = app.register_hotkey();
 
-	automatic.on_toggled({
+	menu_button.on_click({
 		let app = Rc::downgrade(&app);
-		move |event| with(&app, |app| app.change_settings(|config| config.set_check_for_updates(event.is_checked())))
+		move |_| with(&app, App::show_menu)
 	});
-	change.on_click({
+	app.frame.on_menu({
 		let app = Rc::downgrade(&app);
-		move |_| with(&app, App::change_hotkey)
-	});
-	updates.on_click({
-		let app = Rc::downgrade(&app);
-		move |_| with(&app, |app| update::check(&app.frame, false))
-	});
-	exit.on_click({
-		let app = Rc::downgrade(&app);
-		move |_| with(&app, App::exit)
+		move |event| {
+			if ids::ALL.contains(&event.get_id()) {
+				with(&app, |app| app.picked.set(Some(event.get_id())));
+			} else {
+				event.skip(true);
+			}
+		}
 	});
 	app.frame.on_char_hook({
 		let app = Rc::downgrade(&app);
@@ -182,21 +187,13 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	sizer.add(&field, 1, SizerFlag::Expand | SizerFlag::All, 12);
 	let hint = StaticText::builder(&panel).with_label(hint).build();
 	sizer.add(&hint, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 12);
-	let automatic = CheckBox::builder(&panel).with_label("Check for updates when Headroom &starts").build();
-	sizer.add(&automatic, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
-	let buttons = BoxSizer::builder(Orientation::Horizontal).build();
-	let change = Button::builder(&panel).with_label("Change &Hotkey…").build();
-	let updates = Button::builder(&panel).with_label("Check for &Updates").build();
-	let exit = Button::builder(&panel).with_label("E&xit").build();
-	buttons.add(&change, 0, SizerFlag::Right, 8);
-	buttons.add(&updates, 0, SizerFlag::Right, 8);
-	buttons.add(&exit, 0, SizerFlag::empty(), 0);
-	sizer.add_sizer(&buttons, 0, SizerFlag::AlignRight | SizerFlag::All, 12);
+	let menu_button = Button::builder(&panel).with_label("&Menu").build();
+	sizer.add(&menu_button, 0, SizerFlag::AlignRight | SizerFlag::All, 12);
 	panel.set_sizer_and_fit(sizer, true);
 	let outer = BoxSizer::builder(Orientation::Vertical).build();
 	outer.add(&panel, 1, SizerFlag::Expand, 0);
 	frame.set_sizer_and_fit(outer, true);
-	Controls { frame, panel, field, hint, automatic, change, updates, exit }
+	Controls { frame, panel, field, hint, menu_button }
 }
 
 fn hint_text(chord: Option<&KeyChord>) -> String {
@@ -226,6 +223,34 @@ impl App {
 			self.exiting.set(true);
 		} else {
 			self.frame.close(true);
+		}
+	}
+
+	/// Opens the menu under its button, and does what's picked from it once it has closed, so no
+	/// dialog opens, and the window never closes, with the menu still up.
+	fn show_menu(&self) {
+		let check_at_startup = self.config.borrow().check_for_updates();
+		let mut menu = Menu::builder()
+			.append_item(ids::CHANGE_HOTKEY, "Change &Hotkey…", "")
+			.append_separator()
+			.append_item(ids::CHECK_FOR_UPDATES, "Check for &Updates", "")
+			.append_check_item(ids::CHECK_AT_STARTUP, "Check for Updates at &Startup", "")
+			.append_separator()
+			.append_item(ids::EXIT, "E&xit", "")
+			.build();
+		menu.check_item(ids::CHECK_AT_STARTUP, check_at_startup);
+		self.picked.set(None);
+		let below = self.menu_button.client_to_screen(Point::new(0, self.menu_button.get_size().height));
+		self.menu_button.popup_menu(&mut menu, Some(below));
+		drop(menu);
+		match self.picked.take() {
+			Some(ids::CHANGE_HOTKEY) => self.change_hotkey(),
+			Some(ids::CHECK_FOR_UPDATES) => update::check(&self.frame, false),
+			Some(ids::CHECK_AT_STARTUP) => {
+				self.change_settings(|config| config.set_check_for_updates(!check_at_startup));
+			}
+			Some(ids::EXIT) => self.exit(),
+			_ => (),
 		}
 	}
 
@@ -286,7 +311,7 @@ impl App {
 		show_warning(
 			&self.frame,
 			format!(
-				"{chord} couldn't be set up, so it won't read the battery status. Another program may be using it. Choose Change Hotkey to pick a different one."
+				"{chord} couldn't be set up, so it won't read the battery status. Another program may be using it. Choose Change Hotkey from the menu to pick a different one."
 			),
 			APP_NAME,
 		);
