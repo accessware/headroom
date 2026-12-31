@@ -71,7 +71,6 @@ pub fn run(channels: Channels) {
 	let Controls { frame, panel, field, hint, change, updates, exit } =
 		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
 
-	speech::init();
 	let app = Rc::new(App {
 		frame,
 		field,
