@@ -15,18 +15,13 @@ use key_chord::KeyChord;
 use wx_utils::{
 	global_hotkeys::GlobalHotkeys,
 	post_to_ui,
-	shortcuts::prompt_for_shortcuts,
+	shortcuts::{TabScope, prompt_for_shortcut},
 	show_error, show_warning,
 	tray::{Tray, Visibility},
 };
 use wxdragon::{prelude::*, timer::Timer};
 
-use crate::{
-	APP_NAME,
-	config::Config,
-	hotkey::{self, Action, Keymap},
-	speech, update,
-};
+use crate::{APP_NAME, config::Config, speech, update};
 
 const UI_TICK_MS: i32 = 200;
 
@@ -193,7 +188,11 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 }
 
 fn hint_text(chord: Option<&KeyChord>) -> String {
-	format!("{} Escape hides {APP_NAME} in the notification area.", hotkey::describe(chord))
+	let hotkey = chord.map_or_else(
+		|| "No hotkey is set for reading the battery status.".into(),
+		|chord| format!("Press {} anywhere to hear the battery status.", chord.to_display_string()),
+	);
+	format!("{hotkey} Escape hides {APP_NAME} in the notification area.")
 }
 
 /// Runs `f` on the app if it still exists, so handlers don't keep it alive.
@@ -233,7 +232,7 @@ impl App {
 		self.hint.set_label(&hint_text(chord.as_ref()));
 		let chord = chord?;
 		let latest = Arc::clone(&self.latest);
-		let (running, failed) = GlobalHotkeys::register(vec![(chord.clone(), Action::ReadStatus)], move |_| {
+		let (running, failed) = GlobalHotkeys::register_without_repeat(vec![(chord.clone(), ())], move |()| {
 			let text = spoken(&read_latest(&latest));
 			post_to_ui(move || speech::output(&text));
 		});
@@ -245,12 +244,13 @@ impl App {
 		// Unregistered while the dialog is open, so pressing the current hotkey there is captured
 		// instead of being read out.
 		drop(self.hotkeys.borrow_mut().take());
-		let current = Keymap { read_status: self.config.borrow().hotkey() };
-		if let Some(edited) = prompt_for_shortcuts(&self.frame, &current)
+		let current = self.config.borrow().hotkey();
+		if let Some(edited) =
+			prompt_for_shortcut(&self.frame, "reading the battery status", current.as_ref(), TabScope::Global)
 			&& edited != current
 		{
 			let mut config = self.config.borrow_mut();
-			config.set_hotkey(edited.read_status.as_ref());
+			config.set_hotkey(edited.as_ref());
 			if let Err(error) = config.save() {
 				show_error(&self.frame, format!("The new hotkey couldn't be saved: {error}"), APP_NAME);
 			}

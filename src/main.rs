@@ -5,7 +5,6 @@ mod battery;
 mod config;
 #[cfg(windows)]
 mod hid;
-mod hotkey;
 #[cfg(windows)]
 mod speech;
 mod update;

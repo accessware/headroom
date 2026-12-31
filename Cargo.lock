@@ -2470,8 +2470,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 [[package]]
 name = "wx-utils"
 version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9ba7e3ab683240ff85ac9f5cc2bcc0bca15252ed8875bc7f3dc4bceccaf3e6d"
+source = "git+https://github.com/accessware/wx-utils?rev=34c39c83c168949749b5a19a8ee1c07c40507853#34c39c83c168949749b5a19a8ee1c07c40507853"
 dependencies = [
  "key-chord",
  "live-region",

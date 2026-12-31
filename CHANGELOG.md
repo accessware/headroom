@@ -10,6 +10,8 @@ Each release's notes are the section under its version, which the release workfl
 - Supports the Arctis Nova 5 (`1038:2232`) and Nova 5X (`1038:2253`), showing their headset battery level as an exact percentage.
 - The window no longer shows a Dock line for headsets that have no spare battery, or while no headset is connected.
 - Choosing Exit from the notification area menu no longer crashes Headroom.
+- Holding the hotkey down reads the battery status once, instead of starting it over and over.
+- Change Hotkey goes straight to asking for the new key.
 
 ## 0.1.0
 

@@ -45,3 +45,7 @@ opt-level = "z"
 lto = true
 panic = "abort"
 codegen-units = 1
+
+[patch.crates-io]
+# Until wx-utils 0.5.5 is published. Remove this then, and ask for 0.5.5 above.
+wx-utils = { git = "https://github.com/accessware/wx-utils", rev = "34c39c83c168949749b5a19a8ee1c07c40507853" }
