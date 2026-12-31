@@ -17,7 +17,7 @@ key-chord = "0.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 ship-shape = "0.6.1"
 toml = "1.2.3"
-wx-utils = { version = "0.5.4", features = ["global-hotkeys", "shortcuts", "tray"] }
+wx-utils = { version = "0.5.5", features = ["global-hotkeys", "shortcuts", "tray"] }
 wxdragon = { version = "0.9.25", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
@@ -45,7 +45,3 @@ opt-level = "z"
 lto = true
 panic = "abort"
 codegen-units = 1
-
-[patch.crates-io]
-# Until wx-utils 0.5.5 is published. Remove this then, and ask for 0.5.5 above.
-wx-utils = { git = "https://github.com/accessware/wx-utils", rev = "34c39c83c168949749b5a19a8ee1c07c40507853" }
