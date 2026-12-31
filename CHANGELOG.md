@@ -1,8 +1,8 @@
 # Changelog
 
-Each release's notes are the section under its version, which the release workflow copies into the GitHub release and the updater shows before installing.
+Each release's notes are the section under its version, which the release workflow copies into the GitHub release. The updater shows the commits since the running build instead.
 
-## Unreleased
+## 0.2.0
 
 - Supports the Arctis Nova 7X (`1038:2206`), showing its headset battery level.
 - Supports the Arctis Nova 7X Gen 2 (`1038:229e`), showing its headset battery level as an exact percentage.
