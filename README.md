@@ -11,7 +11,7 @@ Connect the base station or dongle by USB and launch `headroom.exe`. The window 
 - Choose Change Hotkey from the window's Menu button to pick a different hotkey, or none. Settings are saved in `headroom.toml`, beside the executable, or in `%APPDATA%\Headroom` for an installed copy.
 - Choose Check for Updates from the menu to look for a newer release. Headroom also looks each time it starts, unless you turn off Check for Updates at Startup there, and asks before installing anything.
 - Turn on Get Development Builds in the menu to be offered each change as soon as it's built, such as support for a new headset, rather than only finished versions. These builds pass the automated tests, but may not have been tried with every headset. Turning it off again leaves you on the build you have until a newer version is released.
-- Choose Exit, from the window's menu or the notification area menu, or close the window, to quit.
+- Choose Exit, in the window or the notification area menu, or close the window, to quit.
 
 If the base station or dongle is disconnected, the window shows an error and keeps retrying. An offline headset is shown as off or out of range, while the Nova Pro's dock reading remains available. If another program already uses the hotkey, Headroom says so when it starts.
 

@@ -27,8 +27,8 @@ const UI_TICK_MS: i32 = 200;
 
 /// The items of the menu that the Menu button opens.
 mod ids {
-	wx_utils::seq_ids!(100 => CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS, EXIT);
-	pub const ALL: [i32; 5] = [CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS, EXIT];
+	wx_utils::seq_ids!(100 => CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS);
+	pub const ALL: [i32; 4] = [CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS];
 }
 
 /// The newest status text, written by the poller and read by the window and the hotkey.
@@ -70,12 +70,13 @@ struct Controls {
 	field: TextCtrl,
 	hint: StaticText,
 	menu_button: Button,
+	exit: Button,
 }
 
 pub fn run(channels: Channels) {
 	let Channels { latest, raise, stop_poller } = channels;
 	let (config, unreadable) = Config::load();
-	let Controls { frame, panel, field, hint, menu_button } =
+	let Controls { frame, panel, field, hint, menu_button, exit } =
 		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
 
 	let app = Rc::new(App {
@@ -106,6 +107,10 @@ pub fn run(channels: Channels) {
 	menu_button.on_click({
 		let app = Rc::downgrade(&app);
 		move |_| with(&app, App::show_menu)
+	});
+	exit.on_click({
+		let app = Rc::downgrade(&app);
+		move |_| with(&app, App::exit)
 	});
 	app.frame.on_menu({
 		let app = Rc::downgrade(&app);
@@ -192,12 +197,16 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	let hint = StaticText::builder(&panel).with_label(hint).build();
 	sizer.add(&hint, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 12);
 	let menu_button = Button::builder(&panel).with_label("&Menu").build();
-	sizer.add(&menu_button, 0, SizerFlag::AlignRight | SizerFlag::All, 12);
+	let exit = Button::builder(&panel).with_label("E&xit").build();
+	let buttons = BoxSizer::builder(Orientation::Horizontal).build();
+	buttons.add(&menu_button, 0, SizerFlag::Right, 8);
+	buttons.add(&exit, 0, SizerFlag::empty(), 0);
+	sizer.add_sizer(&buttons, 0, SizerFlag::AlignRight | SizerFlag::All, 12);
 	panel.set_sizer_and_fit(sizer, true);
 	let outer = BoxSizer::builder(Orientation::Vertical).build();
 	outer.add(&panel, 1, SizerFlag::Expand, 0);
 	frame.set_sizer_and_fit(outer, true);
-	Controls { frame, panel, field, hint, menu_button }
+	Controls { frame, panel, field, hint, menu_button, exit }
 }
 
 fn hint_text(chord: Option<&KeyChord>) -> String {
@@ -231,7 +240,7 @@ impl App {
 	}
 
 	/// Opens the menu under its button, and does what's picked from it once it has closed, so no
-	/// dialog opens, and the window never closes, with the menu still up.
+	/// dialog opens with the menu still up.
 	fn show_menu(&self) {
 		let (check_at_startup, development) = {
 			let config = self.config.borrow();
@@ -243,8 +252,6 @@ impl App {
 			.append_item(ids::CHECK_FOR_UPDATES, "Check for &Updates", "")
 			.append_check_item(ids::CHECK_AT_STARTUP, "Check for Updates at &Startup", "")
 			.append_check_item(ids::DEVELOPMENT_BUILDS, "Get &Development Builds", "")
-			.append_separator()
-			.append_item(ids::EXIT, "E&xit", "")
 			.build();
 		menu.check_item(ids::CHECK_AT_STARTUP, check_at_startup);
 		menu.check_item(ids::DEVELOPMENT_BUILDS, development);
@@ -261,7 +268,6 @@ impl App {
 			Some(ids::DEVELOPMENT_BUILDS) => {
 				self.change_settings(|config| config.set_development_builds(!development));
 			}
-			Some(ids::EXIT) => self.exit(),
 			_ => (),
 		}
 	}
