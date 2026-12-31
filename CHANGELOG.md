@@ -13,6 +13,7 @@ Each release's notes are the section under its version, which the release workfl
 - The hotkey keeps up with your screen reader. It used to stay with whatever was running when Headroom started, so starting a screen reader later left it on a system voice, and closing one left it silent.
 - The battery status in the window has a label, which screen readers read with it.
 - A problem with one device no longer hides a headset connected alongside it.
+- One missed reading no longer replaces the battery level with an error. Headroom tries again a second later, and only then says the headset is unavailable.
 - Holding the hotkey down reads the battery status once, instead of starting it over and over.
 - Change Hotkey goes straight to asking for the new key.
 
