@@ -67,7 +67,7 @@ struct Controls {
 
 pub fn run(channels: Channels) {
 	let Channels { latest, raise, stop_poller } = channels;
-	let config = Config::load();
+	let (config, unreadable) = Config::load();
 	let Controls { frame, panel, field, hint, change, updates, exit } =
 		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
 
@@ -149,6 +149,9 @@ pub fn run(channels: Channels) {
 	app.visibility.come_forward();
 	app.field.set_focus();
 	update::come_forward_after_update(&app.frame);
+	if let Some(problem) = unreadable {
+		show_warning(&app.frame, problem, APP_NAME);
+	}
 	if let Some(chord) = missed {
 		app.warn_unregistered(&chord);
 	}
