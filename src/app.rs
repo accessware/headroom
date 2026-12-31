@@ -181,7 +181,7 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	let panel = Panel::builder(&frame).build();
 	let sizer = BoxSizer::builder(Orientation::Vertical).build();
 	// Screen readers name the field after the label created just before it.
-	let label = StaticText::builder(&panel).with_label("&Battery status:").build();
+	let label = StaticText::builder(&panel).with_label("&Battery status").build();
 	sizer.add(&label, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
 	let field = TextCtrl::builder(&panel)
 		.with_value(status)
