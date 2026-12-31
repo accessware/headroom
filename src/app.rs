@@ -27,8 +27,8 @@ const UI_TICK_MS: i32 = 200;
 
 /// The items of the menu that the Menu button opens.
 mod ids {
-	wx_utils::seq_ids!(100 => CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, EXIT);
-	pub const ALL: [i32; 4] = [CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, EXIT];
+	wx_utils::seq_ids!(100 => CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS, EXIT);
+	pub const ALL: [i32; 5] = [CHANGE_HOTKEY, CHECK_FOR_UPDATES, CHECK_AT_STARTUP, DEVELOPMENT_BUILDS, EXIT];
 }
 
 /// The newest status text, written by the poller and read by the window and the hotkey.
@@ -166,8 +166,12 @@ pub fn run(channels: Channels) {
 	if let Some(chord) = missed {
 		app.warn_unregistered(&chord);
 	}
-	if app.config.borrow().check_for_updates() {
-		update::check(&app.frame, true);
+	let (check_at_startup, development) = {
+		let config = app.config.borrow();
+		(config.check_for_updates(), config.development_builds())
+	};
+	if check_at_startup {
+		update::check(&app.frame, development, true);
 	}
 }
 
@@ -229,25 +233,33 @@ impl App {
 	/// Opens the menu under its button, and does what's picked from it once it has closed, so no
 	/// dialog opens, and the window never closes, with the menu still up.
 	fn show_menu(&self) {
-		let check_at_startup = self.config.borrow().check_for_updates();
+		let (check_at_startup, development) = {
+			let config = self.config.borrow();
+			(config.check_for_updates(), config.development_builds())
+		};
 		let mut menu = Menu::builder()
 			.append_item(ids::CHANGE_HOTKEY, "Change &Hotkey…", "")
 			.append_separator()
 			.append_item(ids::CHECK_FOR_UPDATES, "Check for &Updates", "")
 			.append_check_item(ids::CHECK_AT_STARTUP, "Check for Updates at &Startup", "")
+			.append_check_item(ids::DEVELOPMENT_BUILDS, "Get &Development Builds", "")
 			.append_separator()
 			.append_item(ids::EXIT, "E&xit", "")
 			.build();
 		menu.check_item(ids::CHECK_AT_STARTUP, check_at_startup);
+		menu.check_item(ids::DEVELOPMENT_BUILDS, development);
 		self.picked.set(None);
 		let below = self.menu_button.client_to_screen(Point::new(0, self.menu_button.get_size().height));
 		self.menu_button.popup_menu(&mut menu, Some(below));
 		drop(menu);
 		match self.picked.take() {
 			Some(ids::CHANGE_HOTKEY) => self.change_hotkey(),
-			Some(ids::CHECK_FOR_UPDATES) => update::check(&self.frame, false),
+			Some(ids::CHECK_FOR_UPDATES) => update::check(&self.frame, development, false),
 			Some(ids::CHECK_AT_STARTUP) => {
 				self.change_settings(|config| config.set_check_for_updates(!check_at_startup));
+			}
+			Some(ids::DEVELOPMENT_BUILDS) => {
+				self.change_settings(|config| config.set_development_builds(!development));
 			}
 			Some(ids::EXIT) => self.exit(),
 			_ => (),

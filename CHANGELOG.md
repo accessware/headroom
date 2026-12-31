@@ -16,6 +16,7 @@ Each release's notes are the section under its version, which the release workfl
 - One missed reading no longer replaces the battery level with an error. Headroom tries again a second later, and only then says the headset is unavailable.
 - A mistake in `headroom.toml` is reported, with a copy of the file kept, instead of quietly going back to the defaults and overwriting it later.
 - A Menu button takes the place of the row of buttons in the window.
+- Get Development Builds, in the menu, offers each change as soon as it's built, such as support for a new headset, instead of waiting for the next version.
 - Check for Updates at Startup, in the menu, turns that check on or off, which used to take editing `headroom.toml`.
 - Holding the hotkey down reads the battery status once, instead of starting it over and over.
 - Change Hotkey goes straight to asking for the new key.
