@@ -1,0 +1,108 @@
+name: Development build
+
+# Once a push to main passes CI, replaces the "latest" pre-release, which the updater offers to those who get
+# development builds. This runs from main with the signing key, so it only ever builds what was pushed to main:
+# a pull request from a fork's own main also counts as that branch below.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Two runs uploading at once could mix one's files with the other's signatures, so they queue, and only the newest
+# waiting one runs. Runs with nothing to publish stay out of the queue, so they can't take the place of one that has.
+concurrency:
+  group: dev-${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  changes:
+    name: Look for changes
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Compared with the last development build rather than the last push, so a change whose own run was
+      # cancelled or failed is still built by the next.
+      - name: Compare with the last development build
+        id: compare
+        run: |
+          build=true
+          if git rev-parse --quiet --verify refs/tags/latest > /dev/null; then
+            if git merge-base --is-ancestor "$SHA" refs/tags/latest; then
+              echo "The development build already has this commit."
+              build=false
+            elif git diff --quiet refs/tags/latest "$SHA" -- . ':(exclude)*.md' ':(exclude).github' ':(exclude)renovate.json'; then
+              echo "Nothing that goes into the program has changed."
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha }}
+    secrets: inherit
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: headroom-*
+          path: dist
+          merge-multiple: true
+      # The updater reads these: one commit a line, newest first, as "- ", a seven-character hash and the message. Git
+      # lengthens %h past seven when it needs to, so the full hash is cut down instead. Someone on a build older than
+      # all of them is still offered this one.
+      - name: Write the release notes
+        run: |
+          {
+            echo "Built from the newest changes, before they're in a version. Recent commits:"
+            echo
+            git log -50 --pretty=format:'- %H %s' "$SHA" | sed -E 's/^- ([0-9a-f]{7})[0-9a-f]+ /- \1 /'
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - name: Create or update the release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          target_commitish: ${{ env.SHA }}
+          name: Development build
+          body_path: ${{ runner.temp }}/notes.md
+          files: dist/*
+          fail_on_unmatched_files: true
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The release action leaves an existing tag where it is. Moved last, since it's what the next run compares
+      # with, so a failed upload is tried again.
+      - name: Move the tag to this commit
+        run: |
+          git tag -f latest "$SHA"
+          git push -f origin refs/tags/latest
