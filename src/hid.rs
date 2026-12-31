@@ -9,7 +9,7 @@ use std::{
 	time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use windows_sys::{
 	Win32::{
 		Devices::{
@@ -134,7 +134,8 @@ fn candidate_profile(lowercase_path: &str) -> Option<&'static Profile> {
 	})
 }
 
-fn find_headset() -> Result<(OwnedHandle, &'static Profile)> {
+/// The path of every HID interface that's present.
+fn interface_paths() -> Result<Vec<Vec<u16>>> {
 	let mut guid = GUID::default();
 	// SAFETY: guid points to writable storage for the HID interface class GUID.
 	unsafe { HidD_GetHidGuid(&raw mut guid) };
@@ -143,7 +144,7 @@ fn find_headset() -> Result<(OwnedHandle, &'static Profile)> {
 		unsafe { SetupDiGetClassDevsW(&raw const guid, null(), null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE) };
 	ensure!(raw_set != -1, "Could not enumerate HID interfaces: {}", Error::last_os_error());
 	let set = DeviceSet(raw_set);
-	let mut last_error = None;
+	let mut paths = Vec::new();
 	for index in 0.. {
 		// SAFETY: SP_DEVICE_INTERFACE_DATA is an output structure with no owning pointers.
 		let mut interface: SP_DEVICE_INTERFACE_DATA = unsafe { zeroed() };
@@ -156,22 +157,43 @@ fn find_headset() -> Result<(OwnedHandle, &'static Profile)> {
 			}
 			return Err(Error::last_os_error()).context("Could not enumerate HID interfaces");
 		}
-		let path = interface_path(&set, &interface)?;
-		let name = String::from_utf16_lossy(&path).to_ascii_lowercase();
-		// Only probe the known headsets' status interface.
-		let Some(profile) = candidate_profile(&name) else {
-			continue;
-		};
-		match is_status_interface(&path, profile) {
-			Ok(true) => return Ok((open(&path, GENERIC_READ | GENERIC_WRITE, FILE_FLAG_OVERLAPPED)?, profile)),
-			Ok(false) => (),
+		// Any device's path can fail to be read, such as one just unplugged. Until it has been, there's
+		// no telling it's a headset's, so it's passed over rather than hiding the headset behind it.
+		if let Ok(path) = interface_path(&set, &interface) {
+			paths.push(path);
+		}
+	}
+	Ok(paths)
+}
+
+/// Opens `path` if it's a known headset's status interface. Nothing else is opened.
+fn open_status_interface(path: &[u16]) -> Result<Option<(OwnedHandle, &'static Profile)>> {
+	let name = String::from_utf16_lossy(path).to_ascii_lowercase();
+	let Some(profile) = candidate_profile(&name) else {
+		return Ok(None);
+	};
+	if !is_status_interface(path, profile)? {
+		return Ok(None);
+	}
+	Ok(Some((open(path, GENERIC_READ | GENERIC_WRITE, FILE_FLAG_OVERLAPPED)?, profile)))
+}
+
+/// The first headset among `attempts` that opened, whatever went wrong with those before it. When
+/// none did, the last error, if there was one, says more than that there's no headset.
+fn first_accessible<T>(attempts: impl IntoIterator<Item = Result<Option<T>>>) -> Result<T> {
+	let mut last_error = None;
+	for attempt in attempts {
+		match attempt {
+			Ok(Some(headset)) => return Ok(headset),
+			Ok(None) => (),
 			Err(error) => last_error = Some(error),
 		}
 	}
-	if let Some(error) = last_error {
-		return Err(error);
-	}
-	bail!("No supported SteelSeries headset is connected")
+	Err(last_error.unwrap_or_else(|| anyhow!("No supported SteelSeries headset is connected")))
+}
+
+fn find_headset() -> Result<(OwnedHandle, &'static Profile)> {
+	first_accessible(interface_paths()?.iter().map(|path| open_status_interface(path)))
 }
 
 fn transfer(handle: &OwnedHandle, buffer: &mut [u8], write: bool, timeout: Duration) -> Result<usize> {
@@ -246,7 +268,9 @@ pub fn read_battery() -> Result<Battery> {
 mod tests {
 	use std::ptr;
 
-	use super::{candidate_profile, read_battery};
+	use anyhow::anyhow;
+
+	use super::{candidate_profile, first_accessible, read_battery};
 	use crate::battery::{NOVA_5, NOVA_7X, NOVA_7X_GEN_2, NOVA_ELITE, NOVA_PRO_WIRELESS, Profile};
 
 	fn matches(path: &str, expected: Option<&Profile>) -> bool {
@@ -276,6 +300,22 @@ mod tests {
 		assert!(matches(r"\\?\hid#vid_1038&pid_2253&mi_03#a&1db2bf38&0&0000#{4d1e55b2}", Some(&NOVA_5)));
 		// The Nova 5's other vendor collection, on interface 05 (usage page 0xff00), isn't used.
 		assert!(matches(r"\\?\hid#vid_1038&pid_2232&mi_05#a&29c670b5&0&0000#{4d1e55b2}", None));
+	}
+
+	#[test]
+	fn a_headset_that_does_not_open_does_not_hide_the_next() {
+		let mut tried = 0;
+		let attempts = [Ok(None), Err(anyhow!("Access is denied")), Ok(Some("second")), Ok(Some("third"))];
+		assert_eq!(first_accessible(attempts.into_iter().inspect(|_| tried += 1)).unwrap(), "second");
+		assert_eq!(tried, 3, "the ones after it aren't opened");
+	}
+
+	#[test]
+	fn a_headset_that_does_not_open_is_reported_over_there_being_none() {
+		let denied = first_accessible::<()>([Err(anyhow!("Access is denied")), Ok(None)]).unwrap_err();
+		assert_eq!(denied.to_string(), "Access is denied");
+		let none = first_accessible::<()>([Ok(None)]).unwrap_err();
+		assert_eq!(none.to_string(), "No supported SteelSeries headset is connected");
 	}
 
 	#[test]
