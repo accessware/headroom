@@ -60,6 +60,7 @@ struct Controls {
 	panel: Panel,
 	field: TextCtrl,
 	hint: StaticText,
+	automatic: CheckBox,
 	change: Button,
 	updates: Button,
 	exit: Button,
@@ -68,8 +69,9 @@ struct Controls {
 pub fn run(channels: Channels) {
 	let Channels { latest, raise, stop_poller } = channels;
 	let (config, unreadable) = Config::load();
-	let Controls { frame, panel, field, hint, change, updates, exit } =
+	let Controls { frame, panel, field, hint, automatic, change, updates, exit } =
 		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
+	automatic.set_value(config.check_for_updates());
 
 	let app = Rc::new(App {
 		frame,
@@ -94,6 +96,10 @@ pub fn run(channels: Channels) {
 	let _ = app.tray.set(tray);
 	let missed = app.register_hotkey();
 
+	automatic.on_toggled({
+		let app = Rc::downgrade(&app);
+		move |event| with(&app, |app| app.change_settings(|config| config.set_check_for_updates(event.is_checked())))
+	});
 	change.on_click({
 		let app = Rc::downgrade(&app);
 		move |_| with(&app, App::change_hotkey)
@@ -176,6 +182,8 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	sizer.add(&field, 1, SizerFlag::Expand | SizerFlag::All, 12);
 	let hint = StaticText::builder(&panel).with_label(hint).build();
 	sizer.add(&hint, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 12);
+	let automatic = CheckBox::builder(&panel).with_label("Check for updates when Headroom &starts").build();
+	sizer.add(&automatic, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
 	let buttons = BoxSizer::builder(Orientation::Horizontal).build();
 	let change = Button::builder(&panel).with_label("Change &Hotkey…").build();
 	let updates = Button::builder(&panel).with_label("Check for &Updates").build();
@@ -188,7 +196,7 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	let outer = BoxSizer::builder(Orientation::Vertical).build();
 	outer.add(&panel, 1, SizerFlag::Expand, 0);
 	frame.set_sizer_and_fit(outer, true);
-	Controls { frame, panel, field, hint, change, updates, exit }
+	Controls { frame, panel, field, hint, automatic, change, updates, exit }
 }
 
 fn hint_text(chord: Option<&KeyChord>) -> String {
@@ -244,6 +252,19 @@ impl App {
 		(!failed.is_empty()).then(|| chord.to_display_string())
 	}
 
+	/// Changes the settings and saves them. The change lasts until Headroom exits even if it can't be
+	/// saved.
+	fn change_settings(&self, change: impl FnOnce(&mut Config)) {
+		let saved = {
+			let mut config = self.config.borrow_mut();
+			change(&mut config);
+			config.save()
+		};
+		if let Err(error) = saved {
+			show_error(&self.frame, format!("The change couldn't be saved: {error}"), APP_NAME);
+		}
+	}
+
 	fn change_hotkey(&self) {
 		// Unregistered while the dialog is open, so pressing the current hotkey there is captured
 		// instead of being read out.
@@ -253,11 +274,7 @@ impl App {
 			prompt_for_shortcut(&self.frame, "reading the battery status", current.as_ref(), TabScope::Global)
 			&& edited != current
 		{
-			let mut config = self.config.borrow_mut();
-			config.set_hotkey(edited.as_ref());
-			if let Err(error) = config.save() {
-				show_error(&self.frame, format!("The new hotkey couldn't be saved: {error}"), APP_NAME);
-			}
+			self.change_settings(|config| config.set_hotkey(edited.as_ref()));
 		}
 		if let Some(chord) = self.register_hotkey() {
 			self.warn_unregistered(&chord);

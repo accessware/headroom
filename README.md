@@ -8,8 +8,8 @@ Connect the base station or dongle by USB and launch `headroom.exe`. The window 
 
 - Press Alt+Shift+B from any program to hear the current levels through your screen reader, or a system voice if none is running. Braille displays get them too.
 - Press Escape to hide Headroom in the notification area. Click its icon, choose Show/Hide from its menu, or launch it again, to bring the window back.
-- Choose Change Hotkey in the window to pick a different hotkey, or none. It's saved in `headroom.toml`, beside the executable, or in `%APPDATA%\Headroom` for an installed copy.
-- Choose Check for Updates to look for a newer release. Headroom also looks each time it starts, and asks before installing anything.
+- Choose Change Hotkey in the window to pick a different hotkey, or none. Settings are saved in `headroom.toml`, beside the executable, or in `%APPDATA%\Headroom` for an installed copy.
+- Choose Check for Updates to look for a newer release. Headroom also looks each time it starts, unless you clear the checkbox for it, and asks before installing anything.
 - Choose Exit, in the window or the notification area menu, or close the window, to quit.
 
 If the base station or dongle is disconnected, the window shows an error and keeps retrying. An offline headset is shown as off or out of range, while the Nova Pro's dock reading remains available. If another program already uses the hotkey, Headroom says so when it starts.
@@ -38,7 +38,7 @@ cargo build --release --locked
 
 The first build downloads wxWidgets sources and compiles the native GUI and speech components. Building requires internet access unless those sources and the Rust dependencies are cached.
 
-Headroom's only network request is the update check, to GitHub's releases API. Updates are verified with a minisign signature before they're installed. To turn off the check at startup, add `check_for_updates = false` to `headroom.toml`.
+Headroom's only network request is the update check, to GitHub's releases API. It's made when Headroom starts, unless you clear “Check for updates when Headroom starts”, and when you choose Check for Updates. Updates are verified with a minisign signature before they're installed.
 
 ## Development
 

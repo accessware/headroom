@@ -88,6 +88,10 @@ impl Config {
 		self.check_for_updates
 	}
 
+	pub const fn set_check_for_updates(&mut self, check: bool) {
+		self.check_for_updates = check;
+	}
+
 	pub fn set_hotkey(&mut self, chord: Option<&KeyChord>) {
 		self.read_status_hotkey = chord.map_or_else(|| NO_HOTKEY.into(), KeyChord::to_shortcut_string);
 	}
@@ -153,7 +157,9 @@ mod tests {
 	}
 
 	fn without_updates() -> Config {
-		Config { check_for_updates: false, ..Config::default() }
+		let mut config = Config::default();
+		config.set_check_for_updates(false);
+		config
 	}
 
 	#[test]
