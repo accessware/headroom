@@ -11,6 +11,7 @@ Each release's notes are the section under its version, which the release workfl
 - The window no longer shows a Dock line for headsets that have no spare battery, or while no headset is connected.
 - Choosing Exit from the notification area menu no longer crashes Headroom.
 - The hotkey keeps up with your screen reader. It used to stay with whatever was running when Headroom started, so starting a screen reader later left it on a system voice, and closing one left it silent.
+- The battery status in the window has a label, which screen readers read with it.
 - Holding the hotkey down reads the battery status once, instead of starting it over and over.
 - Change Hotkey goes straight to asking for the new key.
 

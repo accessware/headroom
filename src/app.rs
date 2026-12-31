@@ -162,12 +162,14 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	let frame = Frame::builder().with_title(&format!("{APP_NAME} — SteelSeries headset")).build();
 	let panel = Panel::builder(&frame).build();
 	let sizer = BoxSizer::builder(Orientation::Vertical).build();
+	// Screen readers name the field after the label created just before it.
+	let label = StaticText::builder(&panel).with_label("&Battery status:").build();
+	sizer.add(&label, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
 	let field = TextCtrl::builder(&panel)
 		.with_value(status)
 		.with_style(TextCtrlStyle::ReadOnly | TextCtrlStyle::MultiLine)
 		.with_size(Size::new(460, 90))
 		.build();
-	field.set_name("Battery status");
 	sizer.add(&field, 1, SizerFlag::Expand | SizerFlag::All, 12);
 	let hint = StaticText::builder(&panel).with_label(hint).build();
 	sizer.add(&hint, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 12);
