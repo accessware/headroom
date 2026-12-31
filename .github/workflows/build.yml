@@ -1,6 +1,6 @@
 name: Build
 
-# Builds, packages and signs Headroom for the release and development build workflows to publish.
+# Builds, packages and signs Headroom for the release and latest build workflows to publish.
 on:
   workflow_call:
     inputs:

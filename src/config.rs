@@ -26,17 +26,11 @@ pub struct Config {
 	read_status_hotkey: String,
 	/// Whether to look for a newer release each time Headroom starts.
 	check_for_updates: bool,
-	/// Whether to be offered each build of main, rather than only tagged releases.
-	development_builds: bool,
 }
 
 impl Default for Config {
 	fn default() -> Self {
-		Self {
-			read_status_hotkey: default_hotkey().to_shortcut_string(),
-			check_for_updates: true,
-			development_builds: false,
-		}
+		Self { read_status_hotkey: default_hotkey().to_shortcut_string(), check_for_updates: true }
 	}
 }
 
@@ -96,14 +90,6 @@ impl Config {
 
 	pub const fn set_check_for_updates(&mut self, check: bool) {
 		self.check_for_updates = check;
-	}
-
-	pub const fn development_builds(&self) -> bool {
-		self.development_builds
-	}
-
-	pub const fn set_development_builds(&mut self, development: bool) {
-		self.development_builds = development;
 	}
 
 	pub fn set_hotkey(&mut self, chord: Option<&KeyChord>) {
@@ -193,14 +179,6 @@ mod tests {
 	#[test]
 	fn a_missing_or_empty_file_gives_the_defaults() {
 		assert_eq!(from_str::<Config>("").unwrap(), Config::default());
-	}
-
-	#[test]
-	fn development_builds_are_only_for_those_who_ask() {
-		let mut config: Config = from_str("read_status_hotkey = \"none\"\ncheck_for_updates = true\n").unwrap();
-		assert!(!config.development_builds(), "settings from before there were any");
-		config.set_development_builds(true);
-		assert!(from_str::<Config>(&to_string(&config).unwrap()).unwrap().development_builds());
 	}
 
 	#[test]

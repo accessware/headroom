@@ -1,8 +1,8 @@
-name: Development build
+name: Latest build
 
-# Once a push to main passes CI, replaces the "latest" pre-release, which the updater offers to those who get
-# development builds. This runs from main with the signing key, so it only ever builds what was pushed to main:
-# a pull request from a fork's own main also counts as that branch below.
+# Once a push to main passes CI, replaces the "latest" pre-release, which the updater offers to everyone. This runs
+# from main with the signing key, so it only ever builds what was pushed to main: a pull request from a fork's own
+# main also counts as that branch below.
 on:
   workflow_run:
     workflows: [CI]
@@ -34,15 +34,15 @@ jobs:
           ref: ${{ env.SHA }}
           fetch-depth: 0
           persist-credentials: false
-      # Compared with the last development build rather than the last push, so a change whose own run was
+      # Compared with the last build published rather than the last push, so a change whose own run was
       # cancelled or failed is still built by the next.
-      - name: Compare with the last development build
+      - name: Compare with the last build
         id: compare
         run: |
           build=true
           if git rev-parse --quiet --verify refs/tags/latest > /dev/null; then
             if git merge-base --is-ancestor "$SHA" refs/tags/latest; then
-              echo "The development build already has this commit."
+              echo "The latest build already has this commit."
               build=false
             elif git diff --quiet refs/tags/latest "$SHA" -- . ':(exclude)*.md' ':(exclude).github' ':(exclude)renovate.json'; then
               echo "Nothing that goes into the program has changed."
@@ -83,7 +83,7 @@ jobs:
       - name: Write the release notes
         run: |
           {
-            echo "Built from the newest changes, before they're in a version. Recent commits:"
+            echo "Built from the newest changes, and what Headroom updates to. Recent commits:"
             echo
             git log -50 --pretty=format:'- %H %s' "$SHA" | sed -E 's/^- ([0-9a-f]{7})[0-9a-f]+ /- \1 /'
           } > "$RUNNER_TEMP/notes.md"
@@ -93,7 +93,7 @@ jobs:
         with:
           tag_name: latest
           target_commitish: ${{ env.SHA }}
-          name: Development build
+          name: Latest build
           body_path: ${{ runner.temp }}/notes.md
           files: dist/*
           fail_on_unmatched_files: true

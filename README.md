@@ -9,8 +9,7 @@ Connect the base station or dongle by USB and launch `headroom.exe`. The window 
 - Press Alt+Shift+B from any program to hear the current levels through your screen reader, or a system voice if none is running. Braille displays get them too.
 - Press Escape to hide Headroom in the notification area. Click its icon, choose Show/Hide from its menu, or launch it again, to bring the window back.
 - Choose Change Hotkey from the window's Menu button to pick a different hotkey, or none. Settings are saved in `headroom.toml`, beside the executable, or in `%APPDATA%\Headroom` for an installed copy.
-- Choose Check for Updates from the menu to look for a newer release. Headroom also looks each time it starts, unless you turn off Check for Updates at Startup there, and asks before installing anything.
-- Turn on Get Development Builds in the menu to be offered each change as soon as it's built, such as support for a new headset, rather than only finished versions. These builds pass the automated tests, but may not have been tried with every headset. Turning it off again leaves you on the build you have until a newer version is released.
+- Choose Check for Updates from the menu to look for a newer build. Each change is offered as soon as it's built, such as support for a new headset. Headroom also looks each time it starts, unless you turn off Check for Updates at Startup there, and asks before installing anything.
 - Choose Exit, in the window or the notification area menu, or close the window, to quit.
 
 If the base station or dongle is disconnected, the window shows an error and keeps retrying. An offline headset is shown as off or out of range, while the Nova Pro's dock reading remains available. If another program already uses the hotkey, Headroom says so when it starts.
@@ -59,12 +58,12 @@ See [findings.md](findings.md) for the USB protocol and verification notes. This
 
 ## Releasing
 
-Every push to `main` that passes CI, and changes more than documentation, replaces the [development build](https://github.com/accessware/headroom/releases/tag/latest). Support for a new headset needs nothing more to reach those who get them. Everyone else gets it with the next version:
+Every push to `main` that passes CI, and changes more than documentation, replaces the [latest build](https://github.com/accessware/headroom/releases/tag/latest), which the updater offers to everyone, with the newest commit messages as its notes. Nothing else is needed to release a change. A version marks a point worth naming, and is the only thing 0.1.0 updates to:
 
 1. Set the version in `Cargo.toml`, and add a `## <version>` section to `CHANGELOG.md`.
 2. Tag the commit `v<version>` and push the tag.
 
-Both build x64 and ARM64 zips and installers, and sign each with the minisign key in the `MINISIGN_KEY` and `MINISIGN_PASSWORD` secrets. A version's notes are its changelog section, and the development build's are the newest commits. To package locally, run `cargo xtask release`; without those variables set, the files aren't signed and the updater won't install them.
+Both build x64 and ARM64 zips and installers, and sign each with the minisign key in the `MINISIGN_KEY` and `MINISIGN_PASSWORD` secrets. A version's notes are its changelog section. To package locally, run `cargo xtask release`; without those variables set, the files aren't signed and the updater won't install them.
 
 ## License
 
