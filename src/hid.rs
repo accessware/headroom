@@ -79,7 +79,7 @@ fn is_status_interface(path: &[u16], profile: &Profile) -> Result<bool> {
 	let mut attributes: HIDD_ATTRIBUTES = unsafe { zeroed() };
 	attributes.Size = u32::try_from(size_of::<HIDD_ATTRIBUTES>())?;
 	// SAFETY: the handle and output buffer remain valid for the duration of the call.
-	if !unsafe { HidD_GetAttributes(handle.as_raw_handle(), &raw mut attributes) } {
+	if unsafe { HidD_GetAttributes(handle.as_raw_handle(), &raw mut attributes) } == 0 {
 		return Err(Error::last_os_error()).context("Could not read HID device attributes");
 	}
 	if attributes.VendorID != profile.vendor_id || !profile.product_ids.contains(&attributes.ProductID) {
@@ -87,7 +87,7 @@ fn is_status_interface(path: &[u16], profile: &Profile) -> Result<bool> {
 	}
 	let mut data = 0;
 	// SAFETY: the handle is open, and data points to writable storage.
-	if !unsafe { HidD_GetPreparsedData(handle.as_raw_handle(), &raw mut data) } {
+	if unsafe { HidD_GetPreparsedData(handle.as_raw_handle(), &raw mut data) } == 0 {
 		return Err(Error::last_os_error()).context("Could not read HID capabilities");
 	}
 	let data = Preparsed(data);
