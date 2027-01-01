@@ -2,6 +2,10 @@
 
 Each release's notes are the section under its version, which the release workflow copies into the GitHub release. The updater shows the commits since the running build instead.
 
+## Unreleased
+
+- Supports the Arctis Nova Pro Omni (`1038:2290`), showing its headset and spare battery levels as exact percentages.
+
 ## 0.2.0
 
 - Supports the Arctis Nova 7X (`1038:2206`), showing its headset battery level.
