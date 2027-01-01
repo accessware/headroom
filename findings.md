@@ -2,7 +2,7 @@
 
 Headroom queries the base station or dongle over Windows HID. It does not need SteelSeries GG, Engine, a local HTTP API, or a custom USB driver.
 
-Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x) and [7X Gen 2](#arctis-nova-7x-gen-2), [the Nova Elite](#arctis-nova-elite) and [Nova Pro Omni](#arctis-nova-pro-omni), and [the Nova 5](#arctis-nova-5) follow them.
+Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x), which the Nova 7 shares, and [7X Gen 2](#arctis-nova-7x-gen-2), [the Nova Elite](#arctis-nova-elite) and [Nova Pro Omni](#arctis-nova-pro-omni), and [the Nova 5](#arctis-nova-5) follow them.
 
 ## Find the status interface
 
@@ -79,7 +79,9 @@ Known states: `00` offline (the level isn't shown or validated), `01` and `02` c
 
 Verified on 2026-11-22 with a `1038:2206` dongle. The reply was `00 b0 03 03 03 64 64 00 00 00 2e 30 30 ...`. The headset was at 75% and not charging, as GG showed, so level `03` is 75% on this scale. Bytes 5 and 6 (`64 64`) are not decoded. The rest of the reply looks like an ASCII firmware version. Charging, offline, and other charge levels have parser coverage only.
 
-HeadsetControl lists other Nova 7 and 7X product ids (`22a4` with the same discrete scale, `22a5`, `2258`, `229e`, `22ad` and others with a direct 0–100 percentage). Headroom recognizes `2206`, and `229e` as described below, until the others are verified on hardware.
+The Nova 7 (`1038:2202`) works the same way. Its owner verified it on Windows 11 with GG closed for the query ([issue 20](https://github.com/accessware/headroom/issues/20)): on `MI_03`, usage page `0xffc0`, with 65-byte reports, the reply was `00 b0 03 04 03 64 13 02 00 01 ...`, decoded as 100% on battery, which GG also showed. Byte 6 changed between queries (`13`, then `08`), which fits the chatmix. HeadsetControl lists this id with the same discrete scale. Charging, offline and lower levels weren't exercised on a Nova 7.
+
+HeadsetControl lists other Nova 7 and 7X product ids (`22a4` with the same discrete scale, `22a5`, `2258`, `229e`, `22ad` and others with a direct 0–100 percentage). Headroom recognizes `2202` and `2206`, and `229e` as described below, until the others are verified on hardware.
 
 ### Arctis Nova 7X Gen 2
 

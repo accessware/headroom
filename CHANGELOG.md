@@ -4,6 +4,7 @@ Each release's notes are the section under its version, which the release workfl
 
 ## Unreleased
 
+- Supports the Arctis Nova 7 (`1038:2202`), showing its headset battery level.
 - Supports the Arctis Nova Pro Omni (`1038:2290`), showing its headset and spare battery levels as exact percentages.
 
 ## 0.2.0
