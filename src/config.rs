@@ -1,24 +1,20 @@
 //! The settings file, `headroom.toml`.
 
-use std::{
-	fs::{self, File},
-	io::{self, ErrorKind, Write},
-	path::Path,
-};
+use std::{io, sync::LazyLock};
 
-use homeport::{Homeport, InstallKind};
+use homeport::{Homeport, InstallKind, Loaded, Store};
 use key_chord::KeyChord;
 use serde::{Deserialize, Serialize};
 use toml::{de, from_str, to_string};
 
 const FILE_NAME: &str = "headroom.toml";
-/// A copy of the last settings that couldn't be read.
-const BACKUP_NAME: &str = "headroom.toml.bak";
-const UNFINISHED_NAME: &str = "headroom.toml.tmp";
 
 /// Written as `"none"` when the user has cleared it, so that clearing it survives a restart
 /// instead of falling back to the default.
 const NO_HOTKEY: &str = "none";
+
+/// The one store for the settings file, since it remembers whether saving over it is safe.
+static STORE: LazyLock<Store> = LazyLock::new(|| home().store(FILE_NAME));
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -39,45 +35,31 @@ impl Config {
 	/// read, it's the defaults and what to tell the user, since they'd otherwise find their settings
 	/// ignored without a word.
 	pub fn load() -> (Self, Option<String>) {
-		Self::load_from(&home().config_dir())
+		Self::load_from(&STORE)
 	}
 
-	fn load_from(dir: &Path) -> (Self, Option<String>) {
-		let path = dir.join(FILE_NAME);
-		let problem = match fs::read_to_string(&path) {
-			Ok(text) => match from_str(&text) {
-				Ok(config) => return (config, None),
-				Err(error) => describe(&error, &text),
-			},
-			Err(error) if error.kind() == ErrorKind::NotFound => return (Self::default(), None),
-			Err(error) => error.to_string(),
+	fn load_from(store: &Store) -> (Self, Option<String>) {
+		let problem = match store.load(|text| from_str(text).map_err(|error| describe(&error, text))) {
+			Loaded::Loaded(config) => return (config, None),
+			Loaded::Missing => return (Self::default(), None),
+			Loaded::SetAside { error, path } => format!(
+				"Headroom couldn't read its settings, so it's using the defaults. Your old settings are now in {}.\n\n{error}",
+				path.display()
+			),
+			Loaded::Unreadable(error) => format!(
+				"Headroom couldn't read its settings in {}, so it's using the defaults. Until Headroom restarts, it won't save changes to the settings.\n\n{error}",
+				store.path().display()
+			),
 		};
-		// The next save replaces the file, and what the user wrote in it with it.
-		let backup = dir.join(BACKUP_NAME);
-		let kept = fs::copy(&path, &backup)
-			.map_or_else(|_| String::new(), |_| format!(" A copy of them is in {}.", backup.display()));
-		let message = format!(
-			"Headroom couldn't read its settings in {}, so it's using the defaults.{kept}\n\n{problem}",
-			path.display()
-		);
-		(Self::default(), Some(message))
+		(Self::default(), Some(problem))
 	}
 
 	pub fn save(&self) -> io::Result<()> {
-		self.save_to(&home().create_config_dir()?)
+		self.save_to(&STORE)
 	}
 
-	/// Written beside the old file and then swapped in, so being cut off can't leave half a file.
-	fn save_to(&self, dir: &Path) -> io::Result<()> {
-		let text = to_string(self).map_err(io::Error::other)?;
-		let unfinished = dir.join(UNFINISHED_NAME);
-		let written = File::create(&unfinished).and_then(|mut file| {
-			file.write_all(text.as_bytes())?;
-			file.sync_all()
-		});
-		written.and_then(|()| fs::rename(&unfinished, dir.join(FILE_NAME))).inspect_err(|_| {
-			let _ = fs::remove_file(&unfinished);
-		})
+	fn save_to(&self, store: &Store) -> io::Result<()> {
+		store.save(&to_string(self).map_err(io::Error::other)?)
 	}
 
 	pub fn hotkey(&self) -> Option<KeyChord> {
@@ -121,15 +103,14 @@ fn describe(error: &de::Error, text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-	use std::{
-		env, fs,
-		path::{Path, PathBuf},
-		process,
-	};
+	use std::{env, fs, path::PathBuf, process};
 
+	use homeport::Store;
 	use toml::{from_str, to_string};
 
-	use super::{BACKUP_NAME, Config, FILE_NAME, default_hotkey};
+	use super::{Config, FILE_NAME, default_hotkey};
+
+	const ASIDE_NAME: &str = "headroom.toml.bad";
 
 	/// A folder of its own for one test, removed after it.
 	struct Folder(PathBuf);
@@ -140,6 +121,10 @@ mod tests {
 			let _ = fs::remove_dir_all(&path);
 			fs::create_dir_all(&path).unwrap();
 			Self(path)
+		}
+
+		fn store(&self) -> Store {
+			Store::new(self.0.join(FILE_NAME))
 		}
 
 		fn names(&self) -> Vec<String> {
@@ -184,49 +169,54 @@ mod tests {
 	#[test]
 	fn no_settings_yet_is_not_a_problem() {
 		let folder = Folder::new("none");
-		assert_eq!(Config::load_from(&folder.0), (Config::default(), None));
-		assert_eq!(Config::load_from(Path::new("Z:/nowhere/at/all")), (Config::default(), None));
+		assert_eq!(Config::load_from(&folder.store()), (Config::default(), None));
+		assert_eq!(Config::load_from(&Store::new("Z:/nowhere/at/all")), (Config::default(), None));
 		assert_eq!(folder.names().len(), 0);
 	}
 
 	#[test]
-	fn settings_are_saved_over_the_old_ones_with_nothing_left_behind() {
+	fn saved_settings_are_loaded_again() {
 		let folder = Folder::new("save");
-		Config::default().save_to(&folder.0).unwrap();
-		without_updates().save_to(&folder.0).unwrap();
-		assert_eq!(Config::load_from(&folder.0), (without_updates(), None));
+		let store = folder.store();
+		let _ = Config::load_from(&store);
+		without_updates().save_to(&store).unwrap();
+		assert_eq!(Config::load_from(&folder.store()), (without_updates(), None));
 		assert_eq!(folder.names(), [FILE_NAME]);
 	}
 
 	#[test]
-	fn a_failed_save_leaves_the_old_settings() {
-		let folder = Folder::new("failed-save");
-		// A folder in the way is something a file can't replace.
-		fs::create_dir(folder.0.join(FILE_NAME)).unwrap();
-		assert!(without_updates().save_to(&folder.0).is_err());
-		assert_eq!(folder.names(), [FILE_NAME]);
-	}
-
-	#[test]
-	fn unreadable_settings_are_reported_and_survive_the_next_save() {
-		let folder = Folder::new("unreadable");
+	fn settings_with_a_mistake_are_reported_and_survive_the_next_save() {
+		let folder = Folder::new("mistake");
 		let written = "read_status_hotkey = \"Ctrl+Alt+H\"\ncheck_for_updates = flase\n";
 		fs::write(folder.0.join(FILE_NAME), written).unwrap();
-		let (config, problem) = Config::load_from(&folder.0);
+		let store = folder.store();
+		let (config, problem) = Config::load_from(&store);
 		assert_eq!(config, Config::default());
 		let problem = problem.unwrap();
-		assert!(problem.contains("Line 2: ") && problem.contains(BACKUP_NAME), "{problem}");
+		assert!(problem.contains("Line 2: ") && problem.contains(ASIDE_NAME), "{problem}");
 
-		config.save_to(&folder.0).unwrap();
-		assert_eq!(fs::read_to_string(folder.0.join(BACKUP_NAME)).unwrap(), written);
-		assert_eq!(Config::load_from(&folder.0), (Config::default(), None));
+		config.save_to(&store).unwrap();
+		assert_eq!(fs::read_to_string(folder.0.join(ASIDE_NAME)).unwrap(), written);
+		assert_eq!(Config::load_from(&store), (Config::default(), None));
+	}
+
+	#[test]
+	fn settings_that_cannot_be_read_are_reported_and_never_replaced() {
+		let folder = Folder::new("unreadable");
+		// A folder can't be read as a file.
+		fs::create_dir(folder.0.join(FILE_NAME)).unwrap();
+		let store = folder.store();
+		let (config, problem) = Config::load_from(&store);
+		assert!(problem.unwrap().contains("won't save"));
+		assert!(config.save_to(&store).is_err());
+		assert_eq!(folder.names(), [FILE_NAME]);
 	}
 
 	#[test]
 	fn settings_that_are_not_text_are_reported() {
 		let folder = Folder::new("not-text");
 		fs::write(folder.0.join(FILE_NAME), [0xff, 0xfe, 0x41, 0x00]).unwrap();
-		assert!(Config::load_from(&folder.0).1.is_some());
-		assert_eq!(folder.names(), [FILE_NAME, BACKUP_NAME]);
+		assert!(Config::load_from(&folder.store()).1.is_some());
+		assert_eq!(folder.names(), [ASIDE_NAME]);
 	}
 }

@@ -6,6 +6,7 @@ Each release's notes are the section under its version, which the release workfl
 
 - Supports the Arctis Nova 7 (`1038:2202`), showing its headset battery level.
 - Supports the Arctis Nova Pro Omni (`1038:2290`), showing its headset and spare battery levels as exact percentages.
+- When `headroom.toml` can't be read, such as when another program has it locked, Headroom says so and leaves it alone instead of replacing it at the next change. A file with a mistake in it is now moved to `headroom.toml.bad`, and no longer replaces one kept earlier.
 
 ## 0.2.0
 
