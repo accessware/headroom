@@ -138,10 +138,11 @@ Only `col01` was queried. The rest of each reply was zero:
 ```text
 01 b0 00 00 01 00 5b 64 0a 01 01 00 05 00 08 08 03   headset 91%, on battery; spare 100%
 01 b0 00 00 01 00 5a 64 0a 01 01 00 05 00 08 02 03   headset 90%, on, charging by cable; spare 100%
+01 b0 00 00 01 00 5b 00 0a 01 01 00 05 00 08 02 03   headset 91%, on, charging by cable; spare removed
 01 b0 00 00 01 00 00 64 0a 01 01 00 05 00 04 01 03   headset off (level reads 0); spare 100%
 ```
 
-HeadsetControl reads the headset's level and state from the same bytes, but doesn't read the spare. All three of the Nova Pro's states were observed: `08` (on battery), `02` (charging) and `01` (off). A spare that's charging or absent wasn't exercised on an Omni.
+HeadsetControl reads the headset's level and state from the same bytes, but doesn't read the spare. All three of the Nova Pro's states were observed: `08` (on battery), `02` (charging) and `01` (off). Removing the spare made its level 0, which confirms that 0 means an empty slot. A spare that's still charging wasn't exercised on an Omni.
 
 ## Arctis Nova 5
 

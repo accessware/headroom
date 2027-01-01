@@ -461,11 +461,16 @@ mod tests {
 
 	#[test]
 	fn decodes_the_live_nova_pro_omni_reports() {
-		// Replies from a Nova Pro Omni (1038:2290), captured with the headset on, on its charging cable, and off.
+		// Replies from a Nova Pro Omni (1038:2290), captured with the headset on, charging by cable, and off.
 		let on = [0x01, 0xb0, 0, 0, 1, 0, 0x5b, 0x64, 0x0a, 1, 1, 0, 5, 0, 8, 8, 3];
 		assert_eq!(NOVA_ELITE.decode(&on).unwrap().to_string(), "Headset: 91% — On battery\nDock: 100% — Charged");
 		let charging = [0x01, 0xb0, 0, 0, 1, 0, 0x5a, 0x64, 0x0a, 1, 1, 0, 5, 0, 8, 2, 3];
 		assert_eq!(NOVA_ELITE.decode(&charging).unwrap().to_string(), "Headset: 90% — Charging\nDock: 100% — Charged");
+		let no_spare = [0x01, 0xb0, 0, 0, 1, 0, 0x5b, 0, 0x0a, 1, 1, 0, 5, 0, 8, 2, 3];
+		assert_eq!(
+			NOVA_ELITE.decode(&no_spare).unwrap().to_string(),
+			"Headset: 91% — Charging\nDock: No battery detected"
+		);
 		let off = [0x01, 0xb0, 0, 0, 1, 0, 0, 0x64, 0x0a, 1, 1, 0, 5, 0, 4, 1, 3];
 		assert_eq!(NOVA_ELITE.decode(&off).unwrap().to_string(), "Headset: Off or out of range\nDock: 100% — Charged");
 	}
