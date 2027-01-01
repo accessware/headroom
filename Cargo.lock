@@ -532,7 +532,7 @@ dependencies = [
  "ship-shape",
  "shipfitter",
  "toml 1.2.3+spec-1.1.0",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "wx-utils",
  "wxdragon",
 ]
@@ -1174,19 +1174,20 @@ checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
 
 [[package]]
 name = "prism-sys"
-version = "0.1.7"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb2be0a97d8e6d8992fadbccd02a010359b9dabb8db9507b720944ac8d6e88ee"
+checksum = "1af46d384deaaec22b7cebac86a32cd9e0cf1608d844f5e77a7e360fe5947b59"
 dependencies = [
+ "cc",
  "cmake",
  "pkg-config",
 ]
 
 [[package]]
 name = "prismer"
-version = "0.1.7"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3c80e3e73a26f96361003b0be10847b2814070e7d43d38c3151115bd9fcbb92"
+checksum = "4bf8f7ac18827aa2a106c7708a1f513dc124902a9f749fd33cc6344a198742c5"
 dependencies = [
  "prism-sys",
 ]
