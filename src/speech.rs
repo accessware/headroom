@@ -17,10 +17,10 @@ pub fn output(text: &str) {
 }
 
 struct Speaker {
-	/// Leaked, since a backend borrows its context, and there's only ever one.
+	/// Leaked, since there's only ever one, and it's needed for as long as Headroom runs.
 	prism: Option<&'static Prism>,
 	/// Kept until the next output, since dropping a system voice cuts it off.
-	backend: Option<Backend<'static>>,
+	backend: Option<Backend>,
 }
 
 impl Speaker {
@@ -34,7 +34,7 @@ impl Speaker {
 	fn output(&mut self, text: &str) {
 		self.backend = self.prism.and_then(|prism| prism.create_best().ok());
 		if let Some(backend) = &self.backend {
-			let _ = backend.output(text, true);
+			let _ = backend.output_interrupting(text);
 		}
 	}
 }
@@ -58,6 +58,8 @@ mod tests {
 	}
 
 	impl CustomBackend for Fake {
+		const FEATURES: Features = Features::OUTPUT;
+
 		fn initialize(&mut self) -> Result<()> {
 			if self.running.load(Relaxed) { Ok(()) } else { Err(Error::BackendNotAvailable) }
 		}
@@ -77,14 +79,14 @@ mod tests {
 			let running = Arc::new(AtomicBool::new(running));
 			let (started, heard) = (Arc::clone(&running), Arc::clone(&heard));
 			let make = move || Some(Fake { name, running: Arc::clone(&started), heard: Arc::clone(&heard) });
-			registry.add_backend(name, priority, Features::OUTPUT, make).unwrap();
+			registry.add_backend(name, priority, make).unwrap();
 			running
 		};
 		// The registry has the real backends too. These come before all of them, and the voice never
 		// closes, so the test can't speak.
 		add("Voice", 1000, true);
 		let reader = add("Reader", 2000, false);
-		let prism = Prism::builder().registry(&registry.freeze().unwrap()).build().unwrap();
+		let prism = Prism::builder().registry(&registry.build().unwrap()).build().unwrap();
 		let mut speaker = Speaker::new(Some(prism));
 
 		speaker.output("before it starts");
