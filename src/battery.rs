@@ -54,11 +54,11 @@ pub static NOVA_7X: Profile = Profile {
 	decode: decode_nova_7x,
 };
 
-/// The Nova Elite base station reports the headset and a spare battery in its charger, as exact
-/// percentages, in the same report layout as the Nova Pro's.
+/// The Nova Elite and Nova Pro Omni base stations report the headset and a spare battery in their
+/// charger, as exact percentages, in the same report layout as the Nova Pro's.
 pub static NOVA_ELITE: Profile = Profile {
 	vendor_id: 0x1038,
-	product_ids: &[0x2244, 0x2270],
+	product_ids: &[0x2244, 0x2270, 0x2290],
 	interface: "mi_03",
 	usage_page: 0xffc0,
 	report_len: 64,
@@ -456,6 +456,17 @@ mod tests {
 			"Headset: 100% — On battery\nDock: 87% — Charging"
 		);
 		let off = [0x01, 0xb0, 0, 0, 1, 0, 0, 0x64, 8, 0, 0, 0x0a, 0, 0, 4, 1, 3];
+		assert_eq!(NOVA_ELITE.decode(&off).unwrap().to_string(), "Headset: Off or out of range\nDock: 100% — Charged");
+	}
+
+	#[test]
+	fn decodes_the_live_nova_pro_omni_reports() {
+		// Replies from a Nova Pro Omni (1038:2290), captured with the headset on, on its charging cable, and off.
+		let on = [0x01, 0xb0, 0, 0, 1, 0, 0x5b, 0x64, 0x0a, 1, 1, 0, 5, 0, 8, 8, 3];
+		assert_eq!(NOVA_ELITE.decode(&on).unwrap().to_string(), "Headset: 91% — On battery\nDock: 100% — Charged");
+		let charging = [0x01, 0xb0, 0, 0, 1, 0, 0x5a, 0x64, 0x0a, 1, 1, 0, 5, 0, 8, 2, 3];
+		assert_eq!(NOVA_ELITE.decode(&charging).unwrap().to_string(), "Headset: 90% — Charging\nDock: 100% — Charged");
+		let off = [0x01, 0xb0, 0, 0, 1, 0, 0, 0x64, 0x0a, 1, 1, 0, 5, 0, 4, 1, 3];
 		assert_eq!(NOVA_ELITE.decode(&off).unwrap().to_string(), "Headset: Off or out of range\nDock: 100% — Charged");
 	}
 

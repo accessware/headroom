@@ -2,7 +2,7 @@
 
 Headroom queries the base station or dongle over Windows HID. It does not need SteelSeries GG, Engine, a local HTTP API, or a custom USB driver.
 
-Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x) and [7X Gen 2](#arctis-nova-7x-gen-2), [the Nova Elite](#arctis-nova-elite) and [the Nova 5](#arctis-nova-5) follow them.
+Each supported headset family is a profile in `src/battery.rs`: its product ids, USB interface, report size, query header, and decoder. The sections below describe the Nova Pro Wireless; [the Nova 7X](#arctis-nova-7x) and [7X Gen 2](#arctis-nova-7x-gen-2), [the Nova Elite](#arctis-nova-elite) and [Nova Pro Omni](#arctis-nova-pro-omni), and [the Nova 5](#arctis-nova-5) follow them.
 
 ## Find the status interface
 
@@ -121,6 +121,28 @@ Verified on 2026-11-24 with a `1038:2244` base station. Its `col01` capabilities
 
 States `08` (on battery) and `01` (off) were observed. `02` (charging) is assumed from the Nova Pro, but hasn't been seen on an Elite. Bytes 14 and 16 aren't decoded.
 
+### Arctis Nova Pro Omni
+
+Vendor `1038`, product `2290`. Despite the name, it follows the Nova Elite's protocol rather than the Nova Pro Wireless's: the same interface, collections, query, offsets and exact percentages, so it shares the Elite's profile.
+
+Verified on 2026-12-31 with a `1038:2290` base station, with GG and Engine not running. `HidP_GetCaps` reported these collections:
+
+| Collection | Usage page | Usage | Input bytes | Output bytes |
+| --- | --- | --- | ---: | ---: |
+| `MI_03`, `col01` | `FFC0` | `0001` | 64 | 64 |
+| `MI_03`, `col02` | `FF00` | `0001` | 64 | 64 |
+| `MI_04` | `000C` | `0001` | 2 | 0 |
+
+Only `col01` was queried. The rest of each reply was zero:
+
+```text
+01 b0 00 00 01 00 5b 64 0a 01 01 00 05 00 08 08 03   headset 91%, on battery; spare 100%
+01 b0 00 00 01 00 5a 64 0a 01 01 00 05 00 08 02 03   headset 90%, on, charging by cable; spare 100%
+01 b0 00 00 01 00 00 64 0a 01 01 00 05 00 04 01 03   headset off (level reads 0); spare 100%
+```
+
+HeadsetControl reads the headset's level and state from the same bytes, but doesn't read the spare. All three of the Nova Pro's states were observed: `08` (on battery), `02` (charging) and `01` (off). A spare that's charging or absent wasn't exercised on an Omni.
+
 ## Arctis Nova 5
 
 Vendor `1038`, product `2232` (`2253` for the Nova 5X), USB interface `03`, usage page `0xffc0`, usage `1`. As on the Nova 7X, reports are 65 bytes with a report id of `00`. Interface `05` has a second vendor collection (usage page `0xff00`), which isn't used.
@@ -163,6 +185,7 @@ The Xbox edition of the Nova Pro Wireless (`1038:225e`) isn't a HID device on Wi
 ## References
 
 - [HeadsetControl device protocol](https://github.com/Sapd/HeadsetControl/blob/master/lib/devices/steelseries_arctis_nova_pro_wireless.hpp): product ids, interface number, status request, headset battery scale and state codes.
+- [HeadsetControl Nova Pro Omni protocol](https://github.com/Sapd/HeadsetControl/blob/master/lib/devices/steelseries_arctis_nova_pro_omni.hpp): the product id, collection, status request, headset battery byte and state codes.
 - [HeadsetControl Nova 7 protocol](https://github.com/Sapd/HeadsetControl/blob/master/lib/devices/steelseries_arctis_nova_7.hpp): the Nova 7 and 7X product ids, interface number, status request, and battery scales.
 - [HeadsetControl Nova 5 protocol](https://github.com/Sapd/HeadsetControl/blob/master/lib/devices/steelseries_arctis_nova_5.hpp): the Nova 5 and 5X product ids, interface number, status request, battery byte and state codes.
 - [Linux SteelSeries Arctis HID driver patch](https://lkml.iu.edu/2602.3/08370.html): an independent Nova 5 status parser with the same offsets and codes.
