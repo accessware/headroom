@@ -42,10 +42,10 @@ pub static NOVA_PRO_WIRELESS: Profile = Profile {
 	decode: decode_nova_pro,
 };
 
-/// The Nova 7X dongle reports only the headset, in five levels (0–4) on the product ids listed.
+/// The Nova 7 (`2202`) and Nova 7X dongles report only the headset, in five levels (0–4).
 pub static NOVA_7X: Profile = Profile {
 	vendor_id: 0x1038,
-	product_ids: &[0x2206],
+	product_ids: &[0x2206, 0x2202],
 	interface: "mi_03",
 	usage_page: 0xffc0,
 	report_len: 65,
@@ -333,6 +333,14 @@ mod tests {
 		assert!(
 			NOVA_PRO_WIRELESS.decode(&nova_pro(8, 8, 0xff)).unwrap().headset().contains("unknown connection state")
 		);
+	}
+
+	#[test]
+	fn decodes_the_live_nova_7_report() {
+		// A reply from a Nova 7 (1038:2202) at its highest level, not charging. Bytes 5 and 6 aren't decoded.
+		let mut bytes = [0; 65];
+		bytes[..10].copy_from_slice(&[0x00, 0xb0, 0x03, 0x04, 0x03, 0x64, 0x13, 0x02, 0x00, 0x01]);
+		assert_eq!(NOVA_7X.decode(&bytes).unwrap().to_string(), "Headset: 100% — On battery");
 	}
 
 	#[test]

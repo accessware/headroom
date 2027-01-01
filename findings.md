@@ -81,6 +81,12 @@ Verified on 2026-11-22 with a `1038:2206` dongle. The reply was `00 b0 03 03 03 
 
 HeadsetControl lists other Nova 7 and 7X product ids (`22a4` with the same discrete scale, `22a5`, `2258`, `229e`, `22ad` and others with a direct 0–100 percentage). Headroom recognizes `2206`, and `229e` as described below, until the others are verified on hardware.
 
+### Arctis Nova 7
+
+Vendor `1038`, product `2202`. It uses the Nova 7X's profile: the same interface (`MI_03`), query, offsets and 0–4 levels.
+
+Verified on 2026-12-31 with a `1038:2202` dongle, which Windows names "Arctis Nova 7". The reply was `00 b0 03 04 03 64 13 02 00 01 00 ...`, decoded as level 4 (100%) on battery. SteelSeries GG showed the headset at 100% remaining at the same time. Repeated queries returned level 4 each time, while byte 6 changed (`13`, then `08`), which fits the chatmix volumes that HeadsetControl reads from bytes 5 and 6. Charging, offline, and lower levels have parser coverage only.
+
 ### Arctis Nova 7X Gen 2
 
 Vendor `1038`, product `229e`. The query, interface and offsets are the Nova 7X's, but byte 3 is the headset battery as an exact percentage, 0–100, rather than a 0–4 step. Byte 4 has the Nova 7X's state codes. An offline headset's level isn't shown or validated. Otherwise levels above 100 are rejected.
