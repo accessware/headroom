@@ -3,7 +3,6 @@
 
 use std::{
 	cell::{Cell, OnceCell, RefCell},
-	mem,
 	rc::{Rc, Weak},
 	sync::{
 		Arc, Mutex, PoisonError,
@@ -12,10 +11,10 @@ use std::{
 };
 
 use key_chord::KeyChord;
+use patchboard::Hotkeys;
+use wx_keymap::{TabScope, prompt_for_shortcut};
+use wx_tasks::post_to_ui;
 use wx_utils::{
-	global_hotkeys::GlobalHotkeys,
-	post_to_ui,
-	shortcuts::{TabScope, prompt_for_shortcut},
 	show_error, show_warning,
 	tray::{Tray, Visibility},
 };
@@ -59,7 +58,7 @@ struct App {
 	/// closing it under a modal dialog upsets wxWidgets.
 	exiting: Cell<bool>,
 	config: RefCell<Config>,
-	hotkeys: RefCell<Option<GlobalHotkeys>>,
+	hotkeys: RefCell<Option<Hotkeys<()>>>,
 	latest: Latest,
 }
 
@@ -77,7 +76,7 @@ pub fn run(channels: Channels) {
 	let Channels { latest, raise, stop_poller } = channels;
 	let (config, unreadable) = Config::load();
 	let Controls { frame, panel, field, hint, menu_button, exit } =
-		lay_out(&read_latest(&latest), &hint_text(config.hotkey().as_ref()));
+		lay_out(&read_latest(&latest), &hint_text(config.hotkey()));
 
 	let app = Rc::new(App {
 		frame,
@@ -155,9 +154,8 @@ pub fn run(channels: Channels) {
 		move |event| {
 			timer.stop();
 			let _ = stop_poller.send(());
-			// Leaked rather than dropped: dropping waits for the hotkey thread, which can hang the
-			// window while it closes. Windows releases the hotkey when the process exits.
-			mem::forget(app.hotkeys.borrow_mut().take());
+			// Dropping waits a second at most for a callback that's running, so this can't hang the window.
+			drop(app.hotkeys.borrow_mut().take());
 			event.skip(true);
 		}
 	});
@@ -205,10 +203,10 @@ fn lay_out(status: &str, hint: &str) -> Controls {
 	Controls { frame, panel, field, hint, menu_button, exit }
 }
 
-fn hint_text(chord: Option<&KeyChord>) -> String {
+fn hint_text(chord: Option<KeyChord>) -> String {
 	let hotkey = chord.map_or_else(
 		|| "No hotkey is set for reading the battery status.".into(),
-		|chord| format!("Press {} anywhere to hear the battery status.", chord.to_display_string()),
+		|chord| format!("Press {} anywhere to hear the battery status.", chord.to_platform_string()),
 	);
 	format!("{hotkey} Escape hides {APP_NAME} in the notification area.")
 }
@@ -272,15 +270,16 @@ impl App {
 	fn register_hotkey(&self) -> Option<String> {
 		drop(self.hotkeys.borrow_mut().take());
 		let chord = self.config.borrow().hotkey();
-		self.hint.set_label(&hint_text(chord.as_ref()));
+		self.hint.set_label(&hint_text(chord));
 		let chord = chord?;
 		let latest = Arc::clone(&self.latest);
-		let (running, failed) = GlobalHotkeys::register_without_repeat(vec![(chord.clone(), ())], move |()| {
+		let running = Hotkeys::new(move |()| {
 			let text = spoken(&read_latest(&latest));
 			post_to_ui(move || speech::output(&text));
 		});
-		*self.hotkeys.borrow_mut() = running;
-		(!failed.is_empty()).then(|| chord.to_display_string())
+		let registered = running.register_without_repeat(chord, ());
+		*self.hotkeys.borrow_mut() = registered.is_ok().then_some(running);
+		registered.is_err().then(|| chord.to_platform_string())
 	}
 
 	/// Changes the settings and saves them. The change lasts until Headroom exits even if it can't be
@@ -301,11 +300,10 @@ impl App {
 		// instead of being read out.
 		drop(self.hotkeys.borrow_mut().take());
 		let current = self.config.borrow().hotkey();
-		if let Some(edited) =
-			prompt_for_shortcut(&self.frame, "reading the battery status", current.as_ref(), TabScope::Global)
+		if let Some(edited) = prompt_for_shortcut(&self.frame, "reading the battery status", current, TabScope::Global)
 			&& edited != current
 		{
-			self.change_settings(|config| config.set_hotkey(edited.as_ref()));
+			self.change_settings(|config| config.set_hotkey(edited));
 		}
 		if let Some(chord) = self.register_hotkey() {
 			self.warn_unregistered(&chord);

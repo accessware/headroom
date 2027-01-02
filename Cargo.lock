@@ -320,6 +320,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispatch2"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
+dependencies = [
+ "bitflags",
+ "objc2",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -525,16 +535,33 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "doorbell",
+ "hidapi",
  "homeport",
  "key-chord",
+ "patchboard",
  "prismer",
  "serde",
  "ship-shape",
  "shipfitter",
  "toml 1.2.3+spec-1.1.0",
  "windows-sys 0.101.0",
- "wx-utils",
+ "wx-keymap",
+ "wx-tasks",
+ "wx-utils 0.6.0",
  "wxdragon",
+]
+
+[[package]]
+name = "hidapi"
+version = "2.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "818c0e1d27887aaf76fe737042e27a66b796a7b099e6d2e1a72d106c2dff3fa6"
+dependencies = [
+ "cc",
+ "cfg-if",
+ "libc",
+ "pkg-config",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -831,9 +858,9 @@ dependencies = [
 
 [[package]]
 name = "key-chord"
-version = "0.2.3"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd8438b92c1813527c70d01c71645af9c9c001e1d881c1703aa92e6405a63c40"
+checksum = "ed0ad11b5cb91b5d0f8ce3289f6c047f94b3a04729cc7a8e1c554ad716bbb50c"
 
 [[package]]
 name = "libc"
@@ -880,14 +907,17 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "live-region"
-version = "0.3.3"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b3c726b63a8bc31584b55bd512caf673fe65215420cac2e1fc8d3901ccf5203"
+checksum = "91d1a2c24e8d9d72702c0f09540777d5da8076159666eedad22b6f827e3cdee8"
 dependencies = [
- "objc",
+ "dispatch2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "pkg-config",
- "windows 0.62.2",
- "windows-core 0.62.2",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
  "wxdragon",
 ]
 
@@ -896,15 +926,6 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
-
-[[package]]
-name = "malloc_buf"
-version = "0.0.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62bb907fe88d54d8d9ce32a3cceab4218ed2f6b7d35617cafe9adf84e43919cb"
-dependencies = [
- "libc",
-]
 
 [[package]]
 name = "memchr"
@@ -1004,15 +1025,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
 
 [[package]]
-name = "objc"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "915b1b472bc21c53464d6c8461c9d3af805ba1ef837e1cac254428f4a77177b1"
-dependencies = [
- "malloc_buf",
-]
-
-[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1027,8 +1039,20 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
+ "bitflags",
  "objc2",
  "objc2-foundation",
+]
+
+[[package]]
+name = "objc2-core-foundation"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
+dependencies = [
+ "bitflags",
+ "dispatch2",
+ "objc2",
 ]
 
 [[package]]
@@ -1045,6 +1069,7 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags",
  "objc2",
+ "objc2-core-foundation",
 ]
 
 [[package]]
@@ -1107,6 +1132,16 @@ name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
+
+[[package]]
+name = "patchboard"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "977f732e6787d1839d6ae877279581d9017671b8b0d4d85a2afab18ec1179266"
+dependencies = [
+ "key-chord",
+ "windows 0.101.0",
+]
 
 [[package]]
 name = "patois"
@@ -1549,7 +1584,7 @@ dependencies = [
  "tempfile",
  "ureq",
  "windows 0.62.2",
- "wx-utils",
+ "wx-utils 0.5.5",
  "wxdragon",
 ]
 
@@ -2469,19 +2504,55 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
+name = "wx-keymap"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d60fc792a32f9815731c0f3816d0d9af46c9cd6953da9b95c69d051a69fc9fe"
+dependencies = [
+ "key-chord",
+ "live-region",
+ "patois",
+ "windows 0.101.0",
+ "wx-utils 0.6.0",
+ "wxdragon",
+]
+
+[[package]]
+name = "wx-tasks"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "266a9091ad73c0537685bf1d021cb423e386591047b67cc1590b4b65b50d05f2"
+dependencies = [
+ "wxdragon",
+]
+
+[[package]]
 name = "wx-utils"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb9b063ffd70404a97b007efcbd7f32624224d88c26061c0cee045f6c2e26206"
 dependencies = [
- "key-chord",
- "live-region",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "patois",
+ "tracing",
+ "wxdragon",
+]
+
+[[package]]
+name = "wx-utils"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8ce088ae369f3eb63a20306591a07e4fdbb7bf460de4d4f77279de25c406aa6"
+dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "patois",
  "tracing",
  "windows 0.101.0",
+ "wx-tasks",
  "wxdragon",
 ]
 
