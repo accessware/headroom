@@ -26,7 +26,7 @@ pub struct Config {
 
 impl Default for Config {
 	fn default() -> Self {
-		Self { read_status_hotkey: default_hotkey().to_shortcut_string(), check_for_updates: true }
+		Self { read_status_hotkey: default_hotkey().to_string(), check_for_updates: true }
 	}
 }
 
@@ -62,8 +62,10 @@ impl Config {
 		store.save(&to_string(self).map_err(io::Error::other)?)
 	}
 
+	/// `None` when it's been cleared, and also when it can't be read, which the user finds out from the
+	/// hint in the window saying no hotkey is set.
 	pub fn hotkey(&self) -> Option<KeyChord> {
-		KeyChord::parse(&self.read_status_hotkey)
+		KeyChord::parse_optional(&self.read_status_hotkey).ok().flatten()
 	}
 
 	pub const fn check_for_updates(&self) -> bool {
@@ -74,14 +76,14 @@ impl Config {
 		self.check_for_updates = check;
 	}
 
-	pub fn set_hotkey(&mut self, chord: Option<&KeyChord>) {
-		self.read_status_hotkey = chord.map_or_else(|| NO_HOTKEY.into(), KeyChord::to_shortcut_string);
+	pub fn set_hotkey(&mut self, chord: Option<KeyChord>) {
+		self.read_status_hotkey = chord.map_or_else(|| NO_HOTKEY.into(), |chord| chord.to_string());
 	}
 }
 
 /// Alt+Shift+B reads the battery status from anywhere.
 pub fn default_hotkey() -> KeyChord {
-	KeyChord::new(false, true, true, "B")
+	KeyChord::new("B").alt().shift()
 }
 
 /// Whether this copy was installed or keeps its settings beside it, which decides how an update
@@ -150,7 +152,7 @@ mod tests {
 	#[test]
 	fn defaults_to_alt_shift_b() {
 		assert_eq!(Config::default().hotkey(), Some(default_hotkey()));
-		assert_eq!(default_hotkey().to_shortcut_string(), "Alt+Shift+B");
+		assert_eq!(default_hotkey().to_string(), "Alt+Shift+B");
 	}
 
 	#[test]

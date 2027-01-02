@@ -3,11 +3,10 @@
 mod app;
 mod battery;
 mod config;
-#[cfg(windows)]
+#[cfg_attr(windows, path = "hid.rs")]
+#[cfg_attr(target_os = "macos", path = "hid_macos.rs")]
 mod hid;
-#[cfg(windows)]
 mod poller;
-#[cfg(windows)]
 mod speech;
 mod update;
 
@@ -18,8 +17,8 @@ use wxdragon::main as run_app;
 
 use crate::app::{Channels, Latest};
 
-#[cfg(not(windows))]
-compile_error!("Headroom currently supports Windows only.");
+#[cfg(not(any(windows, target_os = "macos")))]
+compile_error!("Headroom currently supports Windows and macOS only.");
 
 const APP_NAME: &str = "Headroom";
 /// Identifies the running copy to doorbell. Keep it stable across releases.

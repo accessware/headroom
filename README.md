@@ -1,6 +1,6 @@
 # Headroom
 
-A small Windows app that reads the battery level directly from a SteelSeries Arctis Nova Pro Wireless, Nova Pro Omni, Nova Elite or Nova 5 base station, or a Nova 7, Nova 7X, Nova 7X Gen 2 or Nova 5X dongle, and reads it to you from anywhere with a hotkey. SteelSeries GG is not required.
+A small Windows and macOS app that reads the battery level directly from a SteelSeries Arctis Nova Pro Wireless, Nova Pro Omni, Nova Elite or Nova 5 base station, or a Nova 7, Nova 7X, Nova 7X Gen 2 or Nova 5X dongle, and reads it to you from anywhere with a hotkey. SteelSeries GG is not required.
 
 ## Use
 
@@ -41,6 +41,10 @@ cargo build --release --locked
 The first build downloads wxWidgets sources and compiles the native GUI and speech components. Building requires internet access unless those sources and the Rust dependencies are cached.
 
 Headroom's only network request is the update check, to GitHub's releases API. It's made when Headroom starts, unless you turn off Check for Updates at Startup, and when you choose Check for Updates. Updates are verified with a minisign signature before they're installed.
+
+### macOS
+
+Install Rust and Xcode's command line tools (`xcode-select --install`), plus CMake (`brew install cmake`), then run the same `cargo build --release --locked`. The app is `target/release/headroom`. The default hotkey is Option+Shift+B, and output goes through VoiceOver, or a system voice if it isn't running. `cargo xtask release` builds `target/release/Headroom.app`, with the bundle identifier `accessware.headroom`, and packs it in `headroom-arm64.dmg` or `headroom-x64.dmg`.
 
 ## Development
 
