@@ -24,12 +24,7 @@ pub fn check(frame: &Frame, automatic: bool) {
 		UpdaterConfig::new(REPOSITORY, "headroom", APP_NAME, PUBLIC_KEY, env!("CARGO_PKG_VERSION"))
 			.with_commit(env!("HEADROOM_COMMIT_HASH"))
 			.with_install_kind(config::install_kind().into())
-			.with_asset_suffix(match (cfg!(target_os = "macos"), cfg!(target_arch = "aarch64")) {
-				(true, true) => "-macos-arm64",
-				(true, false) => "-macos-x64",
-				(false, true) => "-arm64",
-				(false, false) => "-x64",
-			}),
+			.with_asset_suffix(if cfg!(target_arch = "aarch64") { "-arm64" } else { "-x64" }),
 	);
 	let trigger = if automatic { CheckTrigger::Automatic } else { CheckTrigger::Manual };
 	ui::run_update_check(updater, frame, UpdateChannel::Dev, trigger);

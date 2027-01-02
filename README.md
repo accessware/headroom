@@ -44,7 +44,7 @@ Headroom's only network request is the update check, to GitHub's releases API. I
 
 ### macOS
 
-Install Rust and Xcode's command line tools (`xcode-select --install`), plus CMake (`brew install cmake`), then run the same `cargo build --release --locked`. The app is `target/release/headroom`. The default hotkey is Option+Shift+B, and output goes through VoiceOver, or a system voice if it isn't running. Releases, installers and updates are Windows-only for now.
+Install Rust and Xcode's command line tools (`xcode-select --install`), plus CMake (`brew install cmake`), then run the same `cargo build --release --locked`. The app is `target/release/headroom`. The default hotkey is Option+Shift+B, and output goes through VoiceOver, or a system voice if it isn't running. `cargo xtask release` builds `target/release/Headroom.app`, with the bundle identifier `accessware.headroom`, and packs it in `headroom-arm64.dmg` or `headroom-x64.dmg`.
 
 ## Development
 
